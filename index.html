@@ -77,7 +77,7 @@ let builtinArchives=null;
 async function getBuiltins(){
  if(builtinArchives)return builtinArchives;
  let files=await Promise.all(['female','male'].map(async gender=>{
-  let r=await fetch('./assets/'+gender+'.zip?v=20270101-1');
+  let r=await fetch('./assets/'+gender+'.zip?v='+(gender==='female'?'20270101-2':'20270101-1'));
   if(!r.ok)throw Error('同梱素材の読み込みに失敗しました（'+r.status+'）');
   return new File([await r.blob()],gender+'.zip',{type:'application/zip'});
  }));
@@ -90,7 +90,16 @@ async function loadSeriesAssets(local,id=seriesId){
 }
 function archiveKey(id){return id===MV?'archives':'archives:'+id}
 function presetKey(){return seriesId===MV?state.gender:seriesId+':'+state.gender}
-function seriesOrder(){return seriesId===MV?defaultOrder:earFixedDefaultOrder.flatMap(c=>c==='FacialMark'?['FixedMark',c]:[c])}
+function fantasyBaseOrder(){return earFixedDefaultOrder.flatMap(c=>c==='FacialMark'?['FixedMark',c]:[c])}
+function seriesOrder(g=state.gender){
+ if(seriesId===MV)return defaultOrder;
+ let order=fantasyBaseOrder();
+ if(seriesId===FANTASY&&g==='Female'){
+  order=order.filter(c=>c!=='AccB');
+  order.splice(order.indexOf('RearHair1'),0,'AccB');
+ }
+ return order;
+}
 function settingsRecord(){return {state,chars,presets,batch,activeId,seriesId,seriesCatalog,drafts}}
 function saveDraft(){drafts[seriesId]={state:clone(state),batch:clone(batch),activeId}}
 function refreshSeries(){
@@ -103,6 +112,7 @@ function refreshSeries(){
  $('seriesInfo').textContent=has()?fileCount+'枚の素材を読み込み済み'+(seriesId===FANTASY?' · 同梱素材あり':''):'素材未登録 · 素材管理からZIPを追加できます';
  $('clearAssets').textContent=seriesId===FANTASY?'追加素材を削除':'素材を削除';
  $('mvImport').hidden=seriesId!==MV;
+ let femaleFantasy=seriesId===FANTASY&&state.gender==='Female';labels.AccB=femaleFantasy?'耳飾り':'装飾B';colorNames['016']=femaleFantasy?'耳飾り（金属）':'装飾B①';colorNames['017']=femaleFantasy?'耳飾り（宝石）':'装飾B②';
  labels.FacialMark=seriesId===MV?'顔の装飾':'表情装飾';patternOptions.FacialMark.label=labels.FacialMark;$('markLabel').textContent=labels.FacialMark;$('fixedMarkHint').hidden=seriesId===MV;
 }
 function lockSeries(v){seriesLocked=v;document.querySelector('main').inert=v}
@@ -165,8 +175,8 @@ function render(s,c=makeCanvas()){let ctx=c.getContext('2d');ctx.clearRect(0,0,s
  // A _bk suffix is a potential alternative backup, excluded deliberately.
  let split=s.hairSplit?.enabled&&s.hairSplit?.right?s.hairSplit:null;let refs={};for(let cat of [...new Set((seriesId===MV?['FrontHair','Body','Eyes',...actualOrder(s)]:['FrontHair','Body','Face','Eyes',...actualOrder(s)]))])for(let l of layerList(s,cat))if(l.m&&(s.colors[l.m]||(split&&l.m==='003'&&hairParts.has(cat)))&&!refs[l.m])refs[l.m]=l.base||(l.base=baseline(l.img));for(let cat of actualOrder(s))for(let l of layerList(s,cat))ctx.drawImage(tinted(l,s.colors[l.m],refs[l.m],split&&l.m==='003'&&hairParts.has(cat)?{...split,gender:s.gender,category:cat}:null,s.mvGradients?.[l.m]||null),0,0,size,size);return c}
 function drawInto(canvas,s){render(s,canvas)}
-function initState(g){let cats=assets[g]||{};let p={};for(let cat of Object.keys(cats)){let all=Object.keys(cats[cat]).map(Number).sort((a,b)=>a-b);p[cat]=optional.has(cat)&&!['FrontHair','RearHair1','RearHair2','Ears'].includes(cat)?null:all[0];}if(seriesId===FANTASY&&g==='Male'&&cats.FrontHair?.[101]){p.RearHair1=null;p.RearHair2=null}if(seriesId===MV&&'RearHair2' in p&&!(p.RearHair1 in cats.RearHair2))p.RearHair2=null;if(seriesId===MV&&'RearHair2' in p&&p.RearHair1 in cats.RearHair2)p.RearHair2=p.RearHair1;if('Clothing1' in p&&p.Clothing2 in cats.Clothing1)p.Clothing1=p.Clothing2;return {seriesId,gender:g,name:'',parts:p,colors:{},mvGradients:{},hairSplit:{enabled:false,right:null,position:50},order:[...seriesOrder()]}}
-function normalize(s){let d=initState(s.gender);s.seriesId=seriesId;s.parts={...d.parts,...s.parts};s.colors=s.colors||{};s.mvGradients=normalizeRamps(s.mvGradients);delete s.mvCloth04;s.hairSplit=normalizeHairSplit(s.hairSplit);s.order=Array.isArray(s.order)&&(seriesId!==MV||![previousDefaultOrder,earFixedDefaultOrder].some(old=>JSON.stringify(s.order)===JSON.stringify(old)))?s.order:seriesOrder().slice();for(let c of Object.keys(s.parts)){if(s.parts[c]!=null&&!assets[s.gender]?.[c]?.[s.parts[c]])s.parts[c]=d.parts[c]??null;}return syncModular(s)}
+function initState(g){let cats=assets[g]||{};let p={};for(let cat of Object.keys(cats)){let all=Object.keys(cats[cat]).map(Number).sort((a,b)=>a-b);p[cat]=optional.has(cat)&&!['FrontHair','RearHair1','RearHair2','Ears'].includes(cat)?null:all[0];}if(seriesId===FANTASY&&g==='Male'&&cats.FrontHair?.[101]){p.RearHair1=null;p.RearHair2=null}if(seriesId===MV&&'RearHair2' in p&&!(p.RearHair1 in cats.RearHair2))p.RearHair2=null;if(seriesId===MV&&'RearHair2' in p&&p.RearHair1 in cats.RearHair2)p.RearHair2=p.RearHair1;if('Clothing1' in p&&p.Clothing2 in cats.Clothing1)p.Clothing1=p.Clothing2;return {seriesId,gender:g,name:'',parts:p,colors:{},mvGradients:{},hairSplit:{enabled:false,right:null,position:50},order:[...seriesOrder(g)]}}
+function normalize(s){let d=initState(s.gender);s.seriesId=seriesId;s.parts={...d.parts,...s.parts};s.colors=s.colors||{};s.mvGradients=normalizeRamps(s.mvGradients);delete s.mvCloth04;s.hairSplit=normalizeHairSplit(s.hairSplit);s.order=Array.isArray(s.order)&&(seriesId!==MV||![previousDefaultOrder,earFixedDefaultOrder].some(old=>JSON.stringify(s.order)===JSON.stringify(old)))?s.order:seriesOrder(s.gender).slice();if(seriesId===FANTASY&&s.gender==='Female'&&JSON.stringify(s.order)===JSON.stringify(fantasyBaseOrder()))s.order=seriesOrder(s.gender);for(let c of Object.keys(s.parts)){if(s.parts[c]!=null&&!assets[s.gender]?.[c]?.[s.parts[c]])s.parts[c]=d.parts[c]??null;}return syncModular(s)}
 function initBatch(){batch=normalizeBatch({eyes:[state.parts.Eyes],brows:[state.parts.Eyebrows],marks:[null],mouths:ids('Mouth').slice(0,8),cols:4,rows:2},state)}
 function normalizeBatch(raw,s=state){
  let b=raw||{},cat=assets[s.gender]||{},valid=(c,v)=>Number.isInteger(v)&&!!cat[c]?.[v];
@@ -397,7 +407,7 @@ $('savedChars').onchange=()=>{let c=chars.find(c=>c.id===$('savedChars').value);
 $('deleteChar').onclick=()=>{if(!activeId||!confirm('保存済みのキャラクターを削除しますか？'))return;chars=chars.filter(c=>c.id!==activeId);activeId=null;refreshSaved();scheduleStore();setStatus('保存済みキャラクターを削除しました。')};
 function characterFile(){return new Blob([JSON.stringify({format:'face-workshop-character',version:1,seriesName:seriesName(),state:clone(state),batch:clone(batch)},null,2)],{type:'application/json'})}
 function readCharacterFile(raw){let data=JSON.parse(raw);if(!data||data.format!=='face-workshop-character'||data.version!==1||!data.state||!data.state.parts||typeof data.state.parts!=='object')throw Error('対応するキャラクター設定ファイルではありません。');let src=data.state,g=src.gender;if(src.seriesId&&src.seriesId!==seriesId&&!(data.seriesName&&data.seriesName===seriesName()))throw Error('対応する素材シリーズに切り替えてください。');if(!assets[g])throw Error('先に対応する素材ZIPを読み込んでください。');let fresh=initState(g);if(typeof src.name!=='string')throw Error('キャラクター名が不正です。');fresh.name=src.name.slice(0,60);fresh.hairStyle=src.hairStyle;fresh.hairSplit=normalizeHairSplit(src.hairSplit);fresh.mvGradients=normalizeRamps(src.mvGradients);for(let cat of Object.keys(src.parts)){if(!(cat in assets[g]))throw Error('必要な素材がありません：'+cat);let v=src.parts[cat];if(v!==null&&(!Number.isInteger(v)||!assets[g][cat][v]))throw Error('必要な素材がありません：'+cat+' '+v);fresh.parts[cat]=v}
- for(let [k,v] of Object.entries(src.colors||{})){if(/^\d{3}$/.test(k)&&typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v))fresh.colors[k]=v}if(Array.isArray(src.order)){fresh.order=[...new Set(src.order.filter(c=>defaultOrder.includes(c)||Object.hasOwn(assets[g],c)))];for(let cat of seriesOrder())if(!fresh.order.includes(cat)){if(cat==='FixedMark'&&fresh.order.includes('FacialMark'))fresh.order.splice(fresh.order.indexOf('FacialMark'),0,cat);else fresh.order.push(cat)}}fresh=normalize(fresh);
+ for(let [k,v] of Object.entries(src.colors||{})){if(/^\d{3}$/.test(k)&&typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v))fresh.colors[k]=v}if(Array.isArray(src.order)){fresh.order=[...new Set(src.order.filter(c=>defaultOrder.includes(c)||Object.hasOwn(assets[g],c)))];for(let cat of seriesOrder(g))if(!fresh.order.includes(cat)){if(cat==='FixedMark'&&fresh.order.includes('FacialMark'))fresh.order.splice(fresh.order.indexOf('FacialMark'),0,cat);else fresh.order.push(cat)}}fresh=normalize(fresh);
  let b=data.batch;let restored=b&&Array.isArray(b.mouths)&&(Array.isArray(b.pairs)||Array.isArray(b.eyes)&&Array.isArray(b.brows))?normalizeBatch(b,fresh):null;
  return {state:fresh,batch:restored};
 }
