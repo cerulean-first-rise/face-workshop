@@ -78,7 +78,7 @@ let builtinArchives=null;
 async function getBuiltins(){
  if(builtinArchives)return builtinArchives;
  let files=await Promise.all(['female','male'].map(async gender=>{
-  let r=await fetch('./assets/'+gender+'.zip?v=20270101-444');
+  let r=await fetch('./assets/'+gender+'.zip?v='+(gender==='male'?'20270101-444-r26':'20270101-444'));
   if(!r.ok)throw Error('同梱素材の読み込みに失敗しました（'+r.status+'）');
   return new File([await r.blob()],gender+'.zip',{type:'application/zip'});
  }));
