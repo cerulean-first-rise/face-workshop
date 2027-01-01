@@ -35,11 +35,13 @@
 .color-hex-row input{max-width:132px;text-transform:uppercase;font-variant-numeric:tabular-nums}
 .color-hex-row button{font-size:12px}
 @media(max-width:350px){.color-editor{padding:8px}.color-preset-grid{gap:3px}.color-preset-grid button{font-size:9px}}
+.load-overlay[hidden]{display:none!important}.load-overlay{position:fixed;inset:0;z-index:1000;background:#1c292aaa;display:grid;place-items:center;padding:20px;overscroll-behavior:contain}.load-card{width:min(380px,100%);padding:24px;background:var(--paper);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 44px #14242144}.load-card h2{font-size:18px;margin:0 0 12px}.load-card p{margin:8px 0;color:var(--muted);font-size:14px}.load-card progress{width:100%;height:12px;accent-color:var(--accent);display:block;margin:16px 0 7px}.load-count{font-variant-numeric:tabular-nums;text-align:right;min-height:20px}.asset-update-row[hidden]{display:none!important}.asset-update-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.asset-update-row .small{flex:1;min-width:140px}.asset-update-row button{font-size:12px;white-space:nowrap;padding:8px 10px}
 </style></head><body>
+<div id="loadingModal" class="load-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="loadingTitle"><div class="load-card"><h2 id="loadingTitle">素材を読み込み中</h2><p id="loadingMessage" role="status" aria-live="polite">準備中…</p><progress id="loadingProgress" aria-label="読み込み進捗"></progress><p id="loadingCount" class="load-count"></p></div></div>
 <header><div><h1>顔グラ工房</h1><small>ブラウザ制作ツール</small></div><button id="openAssets">素材管理</button></header>
 <main class="wrap"><div id="status" class="notice" role="status" aria-live="polite">オリジナル素材を読み込んでいます…</div>
 <section id="assets" class="panel" hidden><h2>素材の取り込み</h2><p class="small">取り込み先：<span id="assetTarget" class="series-target">ツクールMV</span></p><div class="series-tools"><button id="addSeries">オリジナルテイスト追加</button><button id="renameSeries" hidden>テイスト名変更</button></div><div class="row"><button class="primary" id="importBtn">ZIPを選ぶ</button><input id="zipInput" type="file" accept=".zip,application/zip" multiple hidden><button id="clearAssets" class="danger" disabled>素材を削除</button></div><p id="assetInfo" class="small">Face.zipなどのパーツ素材を取り込めます。画像は外部に送信されません。</p><details><summary>対応する素材形式</summary><p>Female / Male / Kid フォルダ内の FG_カテゴリ_p番号_c番号_m色番号.png（色番号省略可）を解析します。選択中の素材シリーズにだけ追加します。シリーズ内の同名ファイルは新しいものを優先します。オリジナルでは FixedMark（固定装飾）と FacialMark（表情装飾）を別々に取り込めます。</p></details></section>
-<section class="panel series-picker" aria-label="素材シリーズ"><div class="fields"><div class="field"><label for="seriesGroup">素材分類</label><select id="seriesGroup"><option value="mv">ツクールMV</option><option value="original">オリジナル</option></select></div><div class="field" id="tasteField" hidden><label for="seriesTaste">テイスト</label><select id="seriesTaste"></select></div></div><div id="seriesInfo" class="small"></div></section><nav class="tabs" aria-label="操作"><button id="tabEdit" class="active">キャラクター</button><button id="tabBatch">表情シート</button></nav>
+<section class="panel series-picker" aria-label="素材シリーズ"><div class="fields"><div class="field"><label for="seriesGroup">素材分類</label><select id="seriesGroup"><option value="mv">ツクールMV</option><option value="original">オリジナル</option></select></div><div class="field" id="tasteField" hidden><label for="seriesTaste">テイスト</label><select id="seriesTaste"></select></div></div><div id="seriesInfo" class="small"></div><div id="assetUpdateRow" class="asset-update-row" hidden><span id="assetUpdateInfo" class="small" role="status"></span><button id="checkAssetUpdates" type="button">素材の更新を確認</button></div></section><nav class="tabs" aria-label="操作"><button id="tabEdit" class="active">キャラクター</button><button id="tabBatch">表情シート</button></nav>
 <div class="work"><section class="panel preview"><div class="stage empty" id="stage"><canvas id="portrait" width="144" height="144" aria-label="キャラクタープレビュー"></canvas></div><div><div class="field"><label for="name">キャラクター名</label><input id="name" type="text" maxlength="60" placeholder="名前を入力"></div><div class="field" style="margin-top:8px"><label for="gender">素材タイプ</label><select id="gender" disabled><option>未読込</option></select></div></div><div class="full field"><label for="outputSize">出力解像度</label><select id="outputSize"><option value="444">444 × 444 px（高解像度）</option><option value="144">144 × 144 px（MV互換）</option></select></div><div class="full row"><button id="random" disabled>ランダム</button><button id="single" class="grow" disabled>PNG出力</button><button id="singleShare" disabled>共有</button></div><div class="full section-line"><h2>キャラクター保存</h2><div class="row"><button id="saveChar" disabled class="primary">保存</button><button id="newChar" disabled>新規</button><button id="duplicateChar" disabled>複製</button><button id="deleteChar" disabled class="danger">削除</button></div><select id="savedChars" aria-label="保存済みキャラ" style="margin-top:8px"><option value="">保存済みキャラを選ぶ</option></select><div class="backups"><button id="exportChar" disabled>設定ファイル出力</button><button id="importChar" disabled>設定ファイル読込</button><input id="charFile" type="file" accept=".json,application/json"></div><div class="small" id="saveHint" style="margin-top:7px">ブラウザ内に保存します。別端末や更新時に備え、設定ファイルも出力できます。</div><details id="mvImport" class="mv-import"><summary>ツクールMV設定の取り込み</summary><div class="mv-body"><button id="mvPaletteBtn" type="button">配色画像（gradients.png）を登録</button><input id="mvPaletteFile" type="file" accept="image/png,.png" hidden><div id="mvPaletteStatus" class="small mv-status">配色画像：未登録（初回のみ登録）</div><button id="mvJsonBtn" type="button">MV設定JSONを選ぶ</button><input id="mvJsonFile" type="file" accept=".json,application/json" hidden><div id="mvGenderPanel" hidden><div class="small mv-status" id="mvFileName"></div><label for="mvGender">読み込む素材タイプ</label><select id="mvGender"><option value="">選択してください</option><option value="Male">男性</option><option value="Female">女性</option><option value="Kid">子供</option></select><button id="mvApply" type="button" class="primary" style="margin-top:8px" disabled>キャラクターに反映</button></div><div class="small mv-status" id="mvMessage" aria-live="polite">配色画像のグラデーション全体を使って復元します。未照合の配色番号は近似です。</div></div></details></div></section>
 <div>
 <section id="editPage" class="panel"><h2>パーツ選択</h2><div id="hairStyleBox" class="hair-mode" hidden><label for="hairStyle">髪型テイスト</label><select id="hairStyle"><option value="full">一体型（24種）</option><option value="sharp">シャープ系（前後別）</option><option value="natural">ナチュラル系（前後別）</option></select></div><div id="categories" class="category-grid"></div><div id="partLabel" class="small">素材の取り込み後に表示します。</div><div id="parts" class="part-grid"></div><div class="section-line"><h2>カラー</h2><div id="hairMode" class="hair-mode" hidden><div class="hair-mode-row"><strong>髪色</strong><button id="hairSingle" type="button" class="active" aria-pressed="true">単色</button><button id="hairDual" type="button" aria-pressed="false">左右別色</button></div><div id="hairSplitSettings" class="hair-split-settings" hidden><div class="hair-split-color"><label for="hairRight">画面右側の髪色</label><button type="button" id="hairRight" class="color-dot" aria-label="画面右側の髪色を選ぶ" aria-expanded="false"></button><button id="hairRightReset" type="button">基本色に戻す</button></div><div><div class="small">境界の左右調整（0で顔の向きに合わせる）</div><div class="hair-split-range"><input type="range" id="hairBoundary" min="10" max="90" step="1" value="50" aria-label="髪色の境界の左右調整"><output id="hairBoundaryValue" for="hairBoundary">0%</output></div><div class="hair-split-bar" id="hairSplitBar"></div></div><div class="small">顔の向きに合わせて前髪・後ろ髪を自動で分割します。画面左側と眉は下の「髪・眉（基本色）」を使用します。</div></div></div><div id="colors" class="swatches"><span class="small">素材の取り込み後に表示します。</span></div><section id="colorEditor" class="color-editor" aria-label="色の選択" hidden>
@@ -74,20 +76,128 @@ const initialSeries=()=>[{id:MV,name:'ツクールMV'},{id:FANTASY,name:'ファ�
 let seriesCatalog=initialSeries(), seriesId=FANTASY, drafts={}, archiveCache=new Map(), seriesLocked=false;
 function seriesOf(s){return s?.seriesId||MV}
 function seriesName(id=seriesId){return seriesCatalog.find(x=>x.id===id)?.name||id}
-let builtinArchives=null;
-async function getBuiltins(){
- if(builtinArchives)return builtinArchives;
- let files=await Promise.all(['female','male'].map(async gender=>{
-  let r=await fetch('./assets/'+gender+'.zip?v='+(gender==='male'?'20270101-444-r26':'20270101-444'));
-  if(!r.ok)throw Error('同梱素材の読み込みに失敗しました（'+r.status+'）');
-  return new File([await r.blob()],gender+'.zip',{type:'application/zip'});
- }));
- builtinArchives=files;return files;
+const ASSET_CACHE_SCHEMA=1;
+const FALLBACK_MANIFEST={"schema":1,"files":{"female":{"sha256":"9ca7de644bc0fb8625acc8c57d059c8b71f8ff3ddc2cdb128f8cd13da028a5d4","bytes":7248115},"male":{"sha256":"c85323775491d85ba68dc515713e2def3006605c71c1926e942f9e9085df85d0","bytes":8510235}}};
+let builtinRecords=null,builtinSummary='素材の更新確認は未実施',assetModels=new Map(),activeAssetModel=null;
+const digestMemo=new WeakMap(),customRecordCache=new Map();
+async function digest(blob){
+ if(!globalThis.crypto?.subtle)return null;
+ if(!digestMemo.has(blob))digestMemo.set(blob,(async()=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join(''))());
+ return digestMemo.get(blob);
 }
-async function loadSeriesAssets(local,id=seriesId){
- let files=id===FANTASY?[...await getBuiltins(),...local]:local;
- if(files.length)await loadArchives(files,id);
- else{assets={};fileCount=0;skipped=0;size=id===FANTASY?444:144}
+async function cacheRead(key){try{return db?await readDB(key):null}catch(e){return null}}
+async function cacheWrite(key,value){try{if(!db)return false;await writeDB(key,value);return true}catch(e){return false}}
+function validCached(record,version){return record?.schema===ASSET_CACHE_SCHEMA&&record.version===version&&Array.isArray(record.records)&&record.records.every(r=>r.blob instanceof Blob&&[144,444].includes(r.width))}
+function validManifest(x){return x?.schema===1&&['female','male'].every(g=>/^[0-9a-f]{64}$/.test(x.files?.[g]?.sha256||'')&&Number.isSafeInteger(x.files[g].bytes)&&x.files[g].bytes>0&&x.files[g].bytes<=100_000_000)}
+async function fetchBounded(url,ms,options={},reader=r=>r){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),ms);
+ try{const r=await fetch(url,{...options,signal:controller.signal});if(!r.ok)throw Error('HTTP '+r.status);return await reader(r)}finally{clearTimeout(timer)}
+}
+function pngWidth(bytes,target){if(bytes.length<33||!([137,80,78,71,13,10,26,10].every((b,i)=>bytes[i]===b))||String.fromCharCode(...bytes.subarray(12,16))!=='IHDR')return 0;let view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),w=view.getUint32(16),h=view.getUint32(20);return w===h&&[144,...(target===MV?[]:[444])].includes(w)?w:0}
+async function parseAssetFiles(files,target,validate=false,label='素材'){
+ let records=[],skip=0;
+ for(let i=0;i<files.length;i++){
+  const f=files[i];if(f.size>100_000_000)throw Error('ZIPが100MBを超えています');
+  showLoading(label+'を展開中',i+1,files.length);
+  let entries=zipEntries(await f.arrayBuffer());
+  for(let j=0;j<entries.length;j+=24){
+   let result=await Promise.all(entries.slice(j,j+24).map(async e=>{
+    let m=e.name.match(/(?:^|\/)(Female|Male|Kid)\/FG_([A-Za-z0-9]+)_p(\d+)_c(\d+)(?:_m(\d+))?(_bk)?\.png$/i);
+    if(!m||m[6]||(target===MV&&m[2]==='FixedMark'))return null;
+    let raw=await unpack(e),width=pngWidth(raw,target);if(!width)return null;
+    let blob=new Blob([raw],{type:'image/png'});if(validate){try{await imgFrom(blob,target)}catch(e){return null}}
+    return {g:({female:'Female',male:'Male',kid:'Kid'})[m[1].toLowerCase()],cat:m[2],id:Number(m[3]),c:Number(m[4]),m:m[5]??null,back:false,name:e.name,width,blob};
+   }));
+   for(let r of result)if(r)records.push(r);else skip++;
+   showLoading(label+'を展開中',Math.min(j+24,entries.length),entries.length);await new Promise(r=>setTimeout(r,0));
+  }
+ }
+ return {records,skip};
+}
+async function getBuiltins(force=false){
+ if(builtinRecords&&!force)return builtinRecords;
+ showLoading('素材の更新を確認中');
+ let manifest=null,checked=false;
+ try{manifest=await fetchBounded('./assets/manifest.json',8000,{cache:'no-cache'},r=>r.json());if(!validManifest(manifest))throw Error('更新情報の形式が不正です');checked=true}catch(e){manifest=FALLBACK_MANIFEST}
+ let packs=[],notes=[],fallback=false,persisted=true;
+ for(let gender of ['female','male']){
+  const label=gender==='female'?'女性':'男性',key='builtin-processed:'+gender,want=manifest.files[gender];
+  let existing=builtinRecords?.packs.find(p=>p.gender===gender)||await cacheRead(key);
+  const usable=existing&&validCached(existing,existing.version)&&existing.records.length>0;
+  if(usable&&(!checked||existing.version===want.sha256)){if(existing.persisted===false)persisted=false;packs.push({...existing,gender});notes.push(label+'：'+(checked?'更新なし':'保存済み'));continue}
+  try{
+   showLoading(label+'素材をダウンロード中');
+   let zip=await fetchBounded('./assets/'+gender+'.zip?v='+want.sha256,60000,{cache:'no-cache'},r=>r.blob());
+   if(zip.size!==want.bytes)throw Error('素材のサイズが更新情報と一致しません');
+   let actual=await digest(zip);if(actual&&actual!==want.sha256)throw Error('素材が更新情報と一致しません');
+   let parsed=await parseAssetFiles([zip],FANTASY,false,label+'素材');
+   if(!parsed.records.length)throw Error('素材が見つかりません');
+   let record={schema:ASSET_CACHE_SCHEMA,version:want.sha256,gender,...parsed};
+   record.persisted=await cacheWrite(key,record);if(!record.persisted)persisted=false;
+   packs.push(record);notes.push(label+'：'+(usable?'更新済み':'初回取得'));
+  }catch(e){
+   if(!usable)throw e;
+   if(existing.persisted===false)persisted=false;packs.push({...existing,gender});notes.push(label+'：更新失敗、保存済みを利用');fallback=true;
+  }
+ }
+ builtinSummary=(checked?'更新確認済み':'更新確認できず')+' · '+notes.join(' / ')+(persisted?'':' · 端末キャッシュ保存不可');
+ const key=packs.map(x=>x.version).join(':');
+ builtinRecords={packs,key,fallback,checked};return builtinRecords;
+}
+function rememberCustom(id,record){customRecordCache.delete(id);customRecordCache.set(id,record);while(customRecordCache.size>2)customRecordCache.delete(customRecordCache.keys().next().value)}
+async function getCustomRecords(local,id){
+ if(!local.length)return {records:[],skip:0,key:'empty'};
+ showLoading('追加素材の更新を確認中');
+ let signatures=await Promise.all(local.map(digest)),key=signatures.every(Boolean)?signatures.join(':'):null,storageKey='custom-processed:'+id;
+ let old=key?(customRecordCache.get(id)?.version===key?customRecordCache.get(id):await cacheRead(storageKey)):null;
+ if(key&&validCached(old,key)){rememberCustom(id,old);return {...old,key}}
+ let parsed=await parseAssetFiles(local,id,true,'追加素材');
+ if(key){let record={schema:ASSET_CACHE_SCHEMA,version:key,...parsed};rememberCustom(id,record);await cacheWrite(storageKey,record)}
+ return {...parsed,key:key||'session-'+Math.random()};
+}
+function makeAssetModel(records,target,skip,key,previous=null){
+ let byName=new Map();
+ for(let r of records){let n=r.g+'/'+r.name.split('/').pop(),old=byName.get(n);if(!old||r.width>=old.width)byName.set(n,r)}
+ let next={},count=0,high=false,oldLayers=new Map(),decoded=new Set();
+ if(previous)for(let [g,cats] of Object.entries(previous.assets))for(let cat of Object.values(cats))for(let parts of Object.values(cat))for(let layer of parts)oldLayers.set(g+'/'+layer.name.split('/').pop(),layer);
+ for(let r of byName.values()){
+  let g=next[r.g]??(next[r.g]={}),cat=g[r.cat]??(g[r.cat]={}),p=cat[r.id]??(cat[r.id]=[]);
+  let old=oldLayers.get(r.g+'/'+r.name.split('/').pop());p.push({img:old?.blob===r.blob?old.img:null,blob:r.blob,width:r.width,c:r.c,m:r.m,name:r.name,back:false});count++;if(r.width===444)high=true;
+ }
+ for(let [g,cats] of Object.entries(next))if(Object.values(cats).flatMap(c=>Object.values(c).flat()).every(l=>l.img))decoded.add(g);
+ return {assets:next,count,skip,key,size:target!==MV&&high?444:144,decoded};
+}
+async function decodeModelGender(model,gender,target){
+ if(!model.assets[gender]||model.decoded.has(gender))return;
+ let layers=Object.values(model.assets[gender]).flatMap(c=>Object.values(c).flat()).filter(l=>!l.img),label=({Female:'女性',Male:'男性',Kid:'子供'})[gender]||gender;
+ let images=[];showLoading(label+'画像を準備中',0,layers.length);
+ for(let i=0;i<layers.length;i+=12){
+  images.push(...await Promise.all(layers.slice(i,i+12).map(l=>imgFrom(l.blob,target))));
+  showLoading(label+'画像を準備中',Math.min(i+12,layers.length),layers.length);
+  await new Promise(r=>setTimeout(r,0));
+ }
+ layers.forEach((l,i)=>l.img=images[i]);model.decoded.add(gender);
+}
+function applyAssetModel(model){activeAssetModel=model;assets=model.assets;fileCount=model.count;skipped=model.skip;size=model.size}
+async function ensureGender(gender){
+ if(!activeAssetModel||activeAssetModel.decoded.has(gender)||!assets[gender])return true;
+ lockSeries(true);try{await decodeModelGender(activeAssetModel,gender,seriesId);return true}catch(e){setStatus('画像の準備に失敗しました：'+e.message,true);return false}finally{lockSeries(false)}
+}
+async function loadSeriesAssets(local,id=seriesId,preferred=state.gender,forceCheck=false){
+ let builtin=id===FANTASY?await getBuiltins(forceCheck):null;
+ let custom=await getCustomRecords(local,id),key=(builtin?.key||'local')+'|'+custom.key;
+ let model=assetModels.get(id);
+ if(!model||model.key!==key){
+  let records=[...(builtin?.packs.flatMap(p=>p.records)||[]),...custom.records];
+  if((local.length||builtin)&&!records.length)throw Error('対応するパーツ画像が見つかりません');
+  model=makeAssetModel(records,id,(builtin?.packs.reduce((n,p)=>n+p.skip,0)||0)+custom.skip,key,model);
+ }
+ let selected=model.assets[preferred]?preferred:Object.keys(model.assets)[0];
+ if(selected)await decodeModelGender(model,selected,id);
+ let changed=activeAssetModel!==model;
+ applyAssetModel(model);assetModels.delete(id);assetModels.set(id,model);
+ while(assetModels.size>2)assetModels.delete(assetModels.keys().next().value);
+ return changed;
 }
 function archiveKey(id){return id===MV?'archives':'archives:'+id}
 function presetKey(){return seriesId===MV?state.gender:seriesId+':'+state.gender}
@@ -112,6 +222,7 @@ function refreshSeries(){refreshOutput();
  clear($('seriesTaste'));for(let x of seriesCatalog.filter(x=>x.id!==MV))$('seriesTaste').append(el('option',{value:x.id},x.name));
  $('seriesTaste').value=seriesId===MV?FANTASY:seriesId;
  $('assetTarget').textContent=seriesId===MV?seriesName():'オリジナル / '+seriesName();
+ $('assetUpdateRow').hidden=seriesId!==FANTASY;$('assetUpdateInfo').textContent=builtinSummary;$('checkAssetUpdates').disabled=seriesLocked||busy;
  $('renameSeries').hidden=seriesId===MV;
  $('seriesInfo').textContent=has()?fileCount+'枚の素材を読み込み済み'+(seriesId===FANTASY?' · 同梱素材あり':''):'素材未登録 · 素材管理からZIPを追加できます';
  $('clearAssets').textContent=seriesId===FANTASY?'追加素材を削除':'素材を削除';
@@ -119,14 +230,17 @@ function refreshSeries(){refreshOutput();
  let femaleFantasy=seriesId===FANTASY&&state.gender==='Female';labels.AccB=femaleFantasy?'耳飾り':'装飾B';colorNames['016']=femaleFantasy?'耳飾り（金属）':'装飾B①';colorNames['017']=femaleFantasy?'耳飾り（宝石）':'装飾B②';
  labels.FacialMark=seriesId===MV?'顔の装飾':'表情装飾';patternOptions.FacialMark.label=labels.FacialMark;$('markLabel').textContent=labels.FacialMark;$('fixedMarkHint').hidden=seriesId===MV;
 }
-function lockSeries(v){seriesLocked=v;document.querySelector('main').inert=v}
+let modalTimer=0;
+function showLoading(message,done=null,total=null){$('loadingMessage').textContent=message;let p=$('loadingProgress');if(total>0){p.max=total;p.value=done;$('loadingCount').textContent=done+' / '+total+' 件'}else{p.removeAttribute('value');$('loadingCount').textContent=''}}
+function lockSeries(v){seriesLocked=v;document.querySelector('main').inert=v;document.querySelector('header').inert=v;clearTimeout(modalTimer);if(v){showLoading('素材を確認中');$('checkAssetUpdates').disabled=true;modalTimer=setTimeout(()=>{if(seriesLocked)$('loadingModal').hidden=false},120)}else{$('loadingModal').hidden=true;$('checkAssetUpdates').disabled=false}}
+
 async function getSeriesArchives(id){if(archiveCache.has(id))return archiveCache.get(id);let a=db?await readDB(archiveKey(id))||[]:[];archiveCache.set(id,a);return a}
 async function switchSeries(id){
  if(id===seriesId)return true;if(seriesLocked||busy)return false;
  if(!seriesCatalog.some(x=>x.id===id))return false;
  lockSeries(true);
  try{
-  let next=await getSeriesArchives(id);await loadSeriesAssets(next,id)
+  let next=await getSeriesArchives(id);await loadSeriesAssets(next,id,drafts[id]?.state?.gender||'Female')
   saveDraft();seriesId=id;archives=next;let d=drafts[id];state=d?clone(d.state):initState(assets.Female?'Female':Object.keys(assets)[0]||'Male');state.seriesId=id;
   activeId=d?.activeId||null;batch=d?clone(d.batch):null;if(!batch)initBatch();
   currentCategory='Face';expressionCategory='Eyes';clearResults();setup();scheduleStore();
@@ -335,7 +449,7 @@ function updateCount(){refreshOutput();
  $('count').textContent=n.expressions;$('sheetCount').textContent=n.sheets;$('batchLimit').hidden=n.sheets<=sheetLimit();$('batchLimit').textContent='この解像度・配置では一度に'+sheetLimit()+'シートまでです。選択数を減らしてください。';
  $('generate').disabled=!has()||!n.sheets||n.sheets>sheetLimit()||busy;$('savePreset').disabled=!has()||!n.sheets;$('loadPreset').disabled=!has()||!presets[presetKey()];
 }
-function setup(){refreshSeries();let ready=has();for(let id of ['gender','random','single','singleShare','saveChar','newChar','duplicateChar','exportChar','importChar','resetColor','clearAssets','pickEyes','pickBrows','pickMarks','allPatterns','noPatterns','allMouths','noMouths'])$(id).disabled=!ready;clear($('gender'));for(let g of Object.keys(assets))$('gender').append(el('option',{value:g},({Female:'女性',Male:'男性',Kid:'子供'})[g]||g));if(!ready){closeColorEditor();$('hairStyleBox').hidden=true;$('hairMode').hidden=true;$('zipOut').disabled=true;$('zipShare').disabled=true;$('gender').append(el('option',{},'未読込'));$('stage').classList.add('empty');$('portrait').width=size;$('portrait').height=size;$('name').value=state.name||'';for(let x of ['categories','parts','colors','order','mouths','expressionParts'])clear($(x));$('assetInfo').textContent='ZIP未読込';$('partLabel').textContent='素材の取り込み後に表示します。';updateCount();refreshSaved();$('importChar').disabled=false;return}$('clearAssets').disabled=seriesId===FANTASY&&!archives.length;$('zipOut').disabled=false;$('zipShare').disabled=false;if(!(state.gender in assets)){state=initState(Object.keys(assets)[0]);activeId=null;initBatch()}state=normalize(state);$('gender').value=state.gender;$('assetInfo').textContent=fileCount+'枚のPNG · '+Object.keys(assets).map(g=>({Female:'女性',Male:'男性',Kid:'子供'})[g]||g).join(' / ')+(skipped?' · 予備・不明形式 '+skipped+'件を除外':'');refreshPreview();refreshEdit();refreshBatch();refreshSaved()}
+function setup(){refreshSeries();let ready=has();for(let id of ['gender','random','single','singleShare','saveChar','newChar','duplicateChar','exportChar','importChar','resetColor','clearAssets','pickEyes','pickBrows','pickMarks','allPatterns','noPatterns','allMouths','noMouths'])$(id).disabled=!ready;clear($('gender'));for(let g of Object.keys(assets))$('gender').append(el('option',{value:g},({Female:'女性',Male:'男性',Kid:'子供'})[g]||g));if(!ready){closeColorEditor();$('hairStyleBox').hidden=true;$('hairMode').hidden=true;$('zipOut').disabled=true;$('zipShare').disabled=true;$('gender').append(el('option',{},'未読込'));$('stage').classList.add('empty');$('portrait').width=size;$('portrait').height=size;$('name').value=state.name||'';for(let x of ['categories','parts','colors','order','mouths','expressionParts'])clear($(x));$('assetInfo').textContent='ZIP未読込';$('partLabel').textContent='素材の取り込み後に表示します。';updateCount();refreshSaved();$('importChar').disabled=false;return}$('clearAssets').disabled=seriesId===FANTASY&&!archives.length;$('zipOut').disabled=false;$('zipShare').disabled=false;if(!(state.gender in assets)){state=initState(Object.keys(assets)[0]);activeId=null;initBatch()}state=normalize(state);$('gender').value=state.gender;$('assetInfo').textContent=fileCount+'枚のPNG · '+Object.keys(assets).map(g=>({Female:'女性',Male:'男性',Kid:'子供'})[g]||g).join(' / ')+(skipped?' · 予備・不明形式 '+skipped+'件を除外':'');refreshPreview();refreshEdit();if(tab==='batch')refreshBatch();else{batch=normalizeBatch(batch,state);clear($('mouths'));clear($('expressionParts'));updateCount()}refreshSaved()}
 function refreshSaved(){let s=$('savedChars');clear(s);s.append(el('option',{value:''},'保存済みキャラを選ぶ'));for(let c of chars.filter(c=>seriesOf(c.state)===seriesId))s.append(el('option',{value:c.id},c.state.name||'名称未設定'));s.value=activeId||'';$('deleteChar').disabled=!activeId;$('duplicateChar').disabled=!has()||!chars.some(c=>c.id===activeId)}
 async function openDB(){return await new Promise((res,rej)=>{let r=indexedDB.open('faceWorkshop-web-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('data');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 function readDB(k){return new Promise((res,rej)=>{let r=db.transaction('data').objectStore('data').get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
@@ -345,8 +459,6 @@ async function persistArchives(){archiveCache.set(seriesId,archives);if(db)try{a
 function zipEntries(buffer){let b=new Uint8Array(buffer),v=new DataView(buffer);let e=-1;for(let i=b.length-22;i>=Math.max(0,b.length-65557);i--)if(v.getUint32(i,true)===0x06054b50){e=i;break}if(e<0)throw Error('ZIPの終端が見つかりません');let n=v.getUint16(e+10,true),p=v.getUint32(e+16,true);if(n>10000)throw Error('ZIPの件数が多すぎます');let list=[];for(let i=0;i<n;i++){if(v.getUint32(p,true)!==0x02014b50)throw Error('ZIPの目録が壊れています');let flags=v.getUint16(p+8,true),method=v.getUint16(p+10,true),compressed=v.getUint32(p+20,true),plain=v.getUint32(p+24,true),nl=v.getUint16(p+28,true),xl=v.getUint16(p+30,true),cl=v.getUint16(p+32,true),local=v.getUint32(p+42,true),name=decoder.decode(b.subarray(p+46,p+46+nl));p+=46+nl+xl+cl;if(!name.toLowerCase().endsWith('.png'))continue;if(flags&1)throw Error('暗号化されたZIPは未対応です');if(plain>2_000_000)continue;let start=local+30+v.getUint16(local+26,true)+v.getUint16(local+28,true);if(v.getUint32(local,true)!==0x04034b50||start+compressed>b.length)throw Error('ZIP内の画像が破損しています');list.push({name,method,bytes:b.subarray(start,start+compressed),plain})}return list}
 async function unpack(entry){if(entry.method===0)return entry.bytes;if(entry.method!==8)throw Error('未対応のZIP圧縮方式です');if(!('DecompressionStream' in window))throw Error('このブラウザではZIP解凍ができません');let stream=new Blob([entry.bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));let r=new Uint8Array(await new Response(stream).arrayBuffer());if(r.length!==entry.plain)throw Error('ZIP内の画像サイズが不正です');return r}
 async function imgFrom(bytes,targetSeries){let blob=new Blob([bytes],{type:'image/png'});let url=URL.createObjectURL(blob);try{let img=new Image();img.src=url;await img.decode();if(img.naturalWidth!==img.naturalHeight||![144,...(targetSeries===MV?[]:[444])].includes(img.naturalWidth))throw Error('画像寸法非対応');return img}finally{URL.revokeObjectURL(url)}}
-async function loadArchives(files,targetSeries=seriesId){let next={},count=0,skip=0,byName=new Map();for(let f of files){if(f.size>100_000_000)throw Error('ZIPが100MBを超えています');let entries=zipEntries(await f.arrayBuffer());for(let e of entries){let m=e.name.match(/(?:^|\/)(Female|Male|Kid)\/FG_([A-Za-z0-9]+)_p(\d+)_c(\d+)(?:_m(\d+))?(_bk)?\.png$/i);if(!m||m[6]||(targetSeries===MV&&m[2]==='FixedMark')){skip++;continue}let g=({female:'Female',male:'Male',kid:'Kid'})[m[1].toLowerCase()];let key=g+'/'+e.name.split('/').pop();let a=byName.get(key)||[];a.push({e,g,cat:m[2],id:Number(m[3]),c:Number(m[4]),m:m[5]??null,back:!!m[6]});byName.set(key,a)}}
- let all=[...byName.values()];if(!all.length)throw Error('対応するパーツ画像が見つかりません');for(let i=0;i<all.length;i+=24){let loaded=await Promise.all(all.slice(i,i+24).map(async list=>{let best=null;for(let v of list.slice().reverse()){try{let img=await imgFrom(await unpack(v.e),targetSeries);if(!best||img.naturalWidth>best.img.naturalWidth)best={...v,img};if(img.naturalWidth===(targetSeries===MV?144:444))break}catch(e){if(String(e).includes('ZIP')||String(e).includes('deflate'))throw e;skip++}}return best}));for(let v of loaded){if(!v)continue;let g=next[v.g]??(next[v.g]={}),c=g[v.cat]??(g[v.cat]={}),p=c[v.id]??(c[v.id]=[]);p.push({img:v.img,c:v.c,m:v.m,name:v.e.name,back:v.back});if(v.back)skip++;else count++}setStatus('素材読み込み中 '+Math.min(i+24,all.length)+' / '+all.length);await new Promise(r=>setTimeout(r,0))}if(!count)throw Error('画像を読み込めませんでした');assets=next;fileCount=count;skipped=skip;size=targetSeries!==MV&&Object.values(next).some(g=>Object.values(g).some(c=>Object.values(c).some(p=>p.some(l=>l.img.naturalWidth===444))))?444:144}
 function showTab(t){tab=t;$('tabEdit').classList.toggle('active',t==='edit');$('tabBatch').classList.toggle('active',t==='batch');$('editPage').classList.toggle('hidden',t!=='edit');$('batchPage').classList.toggle('hidden',t!=='batch');if(t==='batch'&&has())refreshBatch()}
 function safeName(s){return (s||'character').replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').slice(0,60)}
 function renderOutput(s){let c=render(s),n=outputCell();if(c.width===n)return c;let out=makeCanvas(n,n),ctx=out.getContext("2d");ctx.imageSmoothingQuality="high";ctx.drawImage(c,0,0,n,n);return out}
@@ -374,16 +486,17 @@ async function validateIncoming(files){
  if(seriesId!==MV&&entries.some(e=>/(?:^|\/)Face\/(Male|Female|Kid)\//i.test(e.name)))throw Error('このZIPはツクールMVを選んで取り込んでください。');
  }
 }
+$('checkAssetUpdates').onclick=async()=>{if(seriesId!==FANTASY||seriesLocked||busy)return;lockSeries(true);try{let changed=await loadSeriesAssets(archives,seriesId,state.gender,true);if(changed){clearResults();setup();scheduleStore()}setStatus(builtinSummary,builtinRecords?.fallback||!builtinRecords?.checked)}catch(e){setStatus('素材の更新確認に失敗：'+e.message,true)}finally{lockSeries(false);refreshSeries()}};
 $('openAssets').onclick=()=>{$('assets').hidden=!$('assets').hidden};$('importBtn').onclick=()=>$('zipInput').click();
 $('zipInput').onchange=async e=>{if(seriesLocked||busy||!e.target.files.length)return;let incoming=Array.from(e.target.files);e.target.value='';$('importBtn').disabled=true;lockSeries(true);try{await validateIncoming(incoming);let next=[...archives,...incoming];await loadSeriesAssets(next);archives=next;if(!state.parts||!Object.keys(state.parts).length||!(state.gender in assets)){state=initState(assets.Female?'Female':Object.keys(assets)[0]);activeId=null;initBatch()}setup();let saved=await persistArchives();scheduleStore();$('assets').hidden=true;if(saved||!db)setStatus(fileCount+'枚を読み込みました。'+(!db?'（保存機能は利用できません）':''));}catch(err){setStatus('読み込み失敗：'+err.message,true)}finally{$('importBtn').disabled=false;lockSeries(false)}};
 $('clearAssets').onclick=async()=>{
  if(seriesLocked||busy||!archives.length||!confirm('「'+seriesName()+'」の追加素材を削除しますか？ 同梱素材・他のシリーズ・キャラクター設定は残ります。'))return;
  lockSeries(true);
- try{await loadSeriesAssets([],seriesId);archives=[];clearResults();await persistArchives();setup();setStatus(seriesId===FANTASY?'追加素材を削除し、同梱素材に戻しました。':'このシリーズの素材を削除しました。')}
+ try{await loadSeriesAssets([],seriesId);archives=[];clearResults();await persistArchives();await cacheWrite('custom-processed:'+seriesId,null);customRecordCache.delete(seriesId);setup();setStatus(seriesId===FANTASY?'追加素材を削除し、同梱素材に戻しました。':'このシリーズの素材を削除しました。')}
  catch(e){setStatus('素材削除に失敗しました：'+e.message,true)}finally{lockSeries(false)}
 };
 $('name').oninput=()=>{state.name=$('name').value;scheduleStore()};
-$('gender').onchange=()=>{state=initState($('gender').value);activeId=null;initBatch();clearResults();setup();scheduleStore()};
+$('gender').onchange=async()=>{if(seriesLocked||busy){$('gender').value=state.gender;return}let gender=$('gender').value;if(!await ensureGender(gender)){$('gender').value=state.gender;return}state=initState(gender);activeId=null;initBatch();clearResults();setup();scheduleStore()};
 $('hairStyle').onchange=()=>chooseHairStyle($('hairStyle').value);
 $('random').onclick=()=>{for(let c of Object.keys(getCats())){if(['Body','Clothing1','Cloak2','FacialMark','FixedMark','Beard','BeastEars','AccA','AccB','Glasses'].includes(c)||(c==='RearHair2'&&(seriesId===MV||modularHair()||femalePairedHair())))continue;let a=styleIds(c);state.parts[c]=a.length?a[Math.floor(Math.random()*a.length)]:null}if(seriesId===MV&&getCats().RearHair2)state.parts.RearHair2=getCats().RearHair2[state.parts.RearHair1]?state.parts.RearHair1:null;if(getCats().Clothing1)state.parts.Clothing1=getCats().Clothing1[state.parts.Clothing2]?state.parts.Clothing2:null;syncModular(state);refreshPreview();refreshEdit();scheduleStore()};
 $('single').onclick=async()=>download(await blobOf(renderOutput(state)),safeName(state.name)+'.png');$('singleShare').onclick=async()=>share(await blobOf(renderOutput(state)),safeName(state.name)+'.png');for(let id of ['outputSize','sheetOutputSize'])$(id).onchange=()=>{outputPreferences[seriesId]=Number($(id).value);clearResults();updateCount();scheduleStore()};
@@ -408,7 +521,7 @@ function duplicateCurrentCharacter(){
  $('name').focus();$('name').select();
 }
 $('duplicateChar').onclick=duplicateCurrentCharacter;
-$('savedChars').onchange=()=>{let c=chars.find(c=>c.id===$('savedChars').value);if(!c)return;if(!assets[c.state.gender]){setStatus('このキャラクターの素材を読み込んでください。',true);refreshSaved();return}state=normalize(clone(c.state));batch=c.batch?clone(c.batch):(initBatch(),batch);activeId=c.id;clearResults();setup();scheduleStore()};
+$('savedChars').onchange=async()=>{if(seriesLocked||busy){refreshSaved();return}let c=chars.find(c=>c.id===$('savedChars').value);if(!c)return;if(!assets[c.state.gender]){setStatus('このキャラクターの素材を読み込んでください。',true);refreshSaved();return}if(!await ensureGender(c.state.gender)){refreshSaved();return}state=normalize(clone(c.state));batch=c.batch?clone(c.batch):(initBatch(),batch);activeId=c.id;clearResults();setup();scheduleStore()};
 $('deleteChar').onclick=()=>{if(!activeId||!confirm('保存済みのキャラクターを削除しますか？'))return;chars=chars.filter(c=>c.id!==activeId);activeId=null;refreshSaved();scheduleStore();setStatus('保存済みキャラクターを削除しました。')};
 function characterFile(){return new Blob([JSON.stringify({format:'face-workshop-character',version:1,seriesName:seriesName(),state:clone(state),batch:clone(batch)},null,2)],{type:'application/json'})}
 function readCharacterFile(raw){let data=JSON.parse(raw);if(!data||data.format!=='face-workshop-character'||data.version!==1||!data.state||!data.state.parts||typeof data.state.parts!=='object')throw Error('対応するキャラクター設定ファイルではありません。');let src=data.state,g=src.gender;if(src.seriesId&&src.seriesId!==seriesId&&!(data.seriesName&&data.seriesName===seriesName()))throw Error('対応する素材シリーズに切り替えてください。');if(!assets[g])throw Error('先に対応する素材ZIPを読み込んでください。');let fresh=initState(g);if(typeof src.name!=='string')throw Error('キャラクター名が不正です。');fresh.name=src.name.slice(0,60);fresh.hairStyle=src.hairStyle;fresh.hairSplit=normalizeHairSplit(src.hairSplit);fresh.mvGradients=normalizeRamps(src.mvGradients);for(let cat of Object.keys(src.parts)){if(!(cat in assets[g]))throw Error('必要な素材がありません：'+cat);let v=src.parts[cat];if(v!==null&&(!Number.isInteger(v)||!assets[g][cat][v]))throw Error('必要な素材がありません：'+cat+' '+v);fresh.parts[cat]=v}
@@ -461,11 +574,11 @@ $('mvPaletteFile').onchange=async e=>{let file=e.target.files[0];e.target.value=
 $('mvJsonBtn').onclick=()=>$('mvJsonFile').click();
 $('mvJsonFile').onchange=async e=>{let file=e.target.files[0];e.target.value='';if(!file)return;try{if(file.size>1000000)throw Error('設定ファイルが大きすぎます。');prepareMV(JSON.parse(await file.text()),file.name)}catch(err){mvNotice('読み込み失敗：'+err.message,true)}};
 $('mvGender').onchange=()=>{$('mvApply').disabled=!mvPending||!$('mvGender').value};
-$('mvApply').onclick=()=>{if(!mvPending)return;try{let result=convertMV(mvPending.data,$('mvGender').value,mvPending.name,mvPalette);let warning=result.warnings.length?'\n反映対象外・調整項目：'+result.warnings.join('、'):'';if(!confirm('編集中の内容をMV設定で置き換えますか？ 保存済みキャラクターは変更されません。'+warning))return;state=result.state;activeId=null;initBatch();clearResults();setup();scheduleStore();showTab('edit');mvPending=null;$('mvGenderPanel').hidden=true;$('mvApply').disabled=true;let msg='MV設定を読み込みました。'+(result.warnings.length?' '+result.warnings.length+'件の反映対象外・調整項目があります。':'')+' 保存ボタンで新規登録できます。';mvNotice(msg+(result.warnings.length?' '+result.warnings.join('、'):'')+' 未照合の配色番号は近似です。');setStatus(msg)}catch(err){mvNotice('反映失敗：'+err.message,true)}};
+$('mvApply').onclick=async()=>{if(!mvPending||seriesLocked||busy)return;try{let result=convertMV(mvPending.data,$('mvGender').value,mvPending.name,mvPalette);let warning=result.warnings.length?'\n反映対象外・調整項目：'+result.warnings.join('、'):'';if(!confirm('編集中の内容をMV設定で置き換えますか？ 保存済みキャラクターは変更されません。'+warning))return;if(!await ensureGender(result.state.gender))return;state=result.state;activeId=null;initBatch();clearResults();setup();scheduleStore();showTab('edit');mvPending=null;$('mvGenderPanel').hidden=true;$('mvApply').disabled=true;let msg='MV設定を読み込みました。'+(result.warnings.length?' '+result.warnings.length+'件の反映対象外・調整項目があります。':'')+' 保存ボタンで新規登録できます。';mvNotice(msg+(result.warnings.length?' '+result.warnings.join('、'):'')+' 未照合の配色番号は近似です。');setStatus(msg)}catch(err){mvNotice('反映失敗：'+err.message,true)}};
 
 $('exportChar').onclick=async()=>{if(!state.name.trim()){setStatus('キャラクター名を入力してください。',true);$('name').focus();return}await share(characterFile(),safeName(state.name)+'_char.json')};
 $('importChar').onclick=()=>$('charFile').click();
-$('charFile').onchange=async e=>{let f=e.target.files[0];e.target.value='';if(!f)return;try{if(f.size>1000000)throw Error('設定ファイルが大きすぎます。');let raw=await f.text(),data=JSON.parse(raw);if(data?.identity==='CharacterGeneratorSettings'){prepareMV(data,f.name);return}if(data?.state?.seriesId&&data.state.seriesId!==seriesId){let id=seriesCatalog.find(x=>x.id===data.state.seriesId)?.id||seriesCatalog.find(x=>x.name===data.seriesName)?.id;if(!id)throw Error('素材シリーズ「'+(data.seriesName||data.state.seriesId)+'」を登録してください。');if(!confirm('素材シリーズ「'+seriesName(id)+'」へ切り替えますか？'))return;if(!await switchSeries(id))return}else if(!data?.state?.seriesId&&seriesId!==MV){if(!confirm('旧形式の設定です。現在のオリジナル素材で読み込みますか？（MV設定ならキャンセルしてMVに切り替えてください）'))return}let result=readCharacterFile(raw);if(!confirm('編集中の内容を読み込んだキャラクターで置き換えますか？ 保存済みキャラクターは変更されません。'))return;state=result.state;activeId=null;if(result.batch)batch=result.batch;else initBatch();clearResults();setup();scheduleStore();setStatus('キャラクター設定を読み込みました。保存ボタンで新規登録できます。')}catch(err){setStatus('読み込み失敗：'+err.message,true)}};
+$('charFile').onchange=async e=>{let f=e.target.files[0];e.target.value='';if(!f)return;try{if(f.size>1000000)throw Error('設定ファイルが大きすぎます。');let raw=await f.text(),data=JSON.parse(raw);if(data?.identity==='CharacterGeneratorSettings'){prepareMV(data,f.name);return}if(data?.state?.seriesId&&data.state.seriesId!==seriesId){let id=seriesCatalog.find(x=>x.id===data.state.seriesId)?.id||seriesCatalog.find(x=>x.name===data.seriesName)?.id;if(!id)throw Error('素材シリーズ「'+(data.seriesName||data.state.seriesId)+'」を登録してください。');if(!confirm('素材シリーズ「'+seriesName(id)+'」へ切り替えますか？'))return;if(!await switchSeries(id))return}else if(!data?.state?.seriesId&&seriesId!==MV){if(!confirm('旧形式の設定です。現在のオリジナル素材で読み込みますか？（MV設定ならキャンセルしてMVに切り替えてください）'))return}let result=readCharacterFile(raw);if(!confirm('編集中の内容を読み込んだキャラクターで置き換えますか？ 保存済みキャラクターは変更されません。'))return;if(!await ensureGender(result.state.gender))return;state=result.state;activeId=null;if(result.batch)batch=result.batch;else initBatch();clearResults();setup();scheduleStore();setStatus('キャラクター設定を読み込みました。保存ボタンで新規登録できます。')}catch(err){setStatus('読み込み失敗：'+err.message,true)}};
 $('tabEdit').onclick=()=>showTab('edit');$('tabBatch').onclick=()=>showTab('batch');
 for(let [id,cat] of [['pickEyes','Eyes'],['pickBrows','Eyebrows'],['pickMarks','FacialMark']])$(id).onclick=()=>{expressionCategory=cat;refreshExpression()};
 $('allPatterns').onclick=()=>{batch[patternOptions[expressionCategory].key]=patternValues(expressionCategory);refreshExpression();updateCount();scheduleStore()};
@@ -494,7 +607,7 @@ async function boot(){
    state=initState(assets.Female?'Female':Object.keys(assets)[0]);activeId=null;initBatch();
   }
   setup();$('assets').hidden=has();
-  setStatus(has()?fileCount+'枚の素材を読み込みました。'+storageError:'素材管理からZIPを取り込んでください。'+storageError);
+  setStatus(has()?fileCount+'枚の素材を準備しました。'+storageError+(seriesId===FANTASY?' '+builtinSummary:''):'素材管理からZIPを取り込んでください。'+storageError);
  }catch(e){setStatus('素材の読み込みに失敗しました：'+e.message,true);setup();$('assets').hidden=false}
  finally{lockSeries(false);refreshSeries()}
 }

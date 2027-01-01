@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "files": {
+    "female": {
+      "sha256": "9ca7de644bc0fb8625acc8c57d059c8b71f8ff3ddc2cdb128f8cd13da028a5d4",
+      "bytes": 7248115
+    },
+    "male": {
+      "sha256": "c85323775491d85ba68dc515713e2def3006605c71c1926e942f9e9085df85d0",
+      "bytes": 8510235
+    }
+  }
+}
