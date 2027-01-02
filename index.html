@@ -38,6 +38,26 @@
 .load-overlay[hidden]{display:none!important}.load-overlay{position:fixed;inset:0;z-index:1000;background:#1c292aaa;display:grid;place-items:center;padding:20px;overscroll-behavior:contain}.load-card{width:min(380px,100%);padding:24px;background:var(--paper);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 44px #14242144}.load-card h2{font-size:18px;margin:0 0 12px}.load-card p{margin:8px 0;color:var(--muted);font-size:14px}.load-card progress{width:100%;height:12px;accent-color:var(--accent);display:block;margin:16px 0 7px}.load-count{font-variant-numeric:tabular-nums;text-align:right;min-height:20px}.asset-update-row[hidden]{display:none!important}.asset-update-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.asset-update-row .small{flex:1;min-width:140px}.asset-update-row button{font-size:12px;white-space:nowrap;padding:8px 10px}
 .privacy-notice{border:1px solid #ceded3;background:#eaf3ec;color:#355e50;border-radius:10px;padding:11px 12px;margin-bottom:12px;font-size:13px;line-height:1.55}.privacy-notice strong{font-size:14px}.privacy-notice p{margin:3px 0 5px}.privacy-notice a{color:#255c54;text-decoration:underline;text-underline-offset:3px;font-weight:650}.privacy-notice a:focus-visible{outline:3px solid #79aaa0;outline-offset:3px}
 .feedback-link{text-align:right;font-size:13px;margin:-4px 0 6px}.feedback-link a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+
+.thumb-toolbar{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:7px 0}
+.thumb-switch{display:inline-flex;gap:3px;padding:3px;background:#edf0ec;border-radius:9px;flex-shrink:0}
+.thumb-switch button{font-size:12px;min-height:36px;padding:5px 9px;border-color:transparent;border-radius:7px;background:transparent}
+.thumb-switch button.active{background:white;border-color:var(--accent);box-shadow:none}
+#floatingPreview{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));z-index:30;width:116px;padding:4px;border:1px solid var(--accent);border-radius:12px;background:var(--paper);box-shadow:0 5px 24px #172d3a29;display:grid;gap:3px;user-select:none}
+#floatingPreview.collapsed{width:auto;padding:3px}
+#floatingPreview.collapsed #miniExpand{display:none}
+.mini-header{display:flex;align-items:center;gap:2px}
+#miniDrag{flex:1;min-width:0;min-height:36px;display:flex;align-items:center;justify-content:center;gap:3px;border:0;background:transparent;padding:2px;font-size:11px;cursor:grab;touch-action:none}
+#miniDrag:active{cursor:grabbing}
+#miniCollapse{width:36px;min-height:36px;padding:0;border:0;font-size:18px;line-height:1}
+#miniExpand{display:grid;gap:3px;padding:0;border:0;border-radius:7px;background:transparent;font-size:11px;overflow:hidden}
+#miniExpand canvas,.preview-dialog canvas{width:100%;height:auto;aspect-ratio:1;background:#eef1ed;border-radius:7px;display:block}
+#miniCaption{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.preview-dialog{border:1px solid var(--line);border-radius:16px;padding:14px;width:min(92vw,430px);max-height:90vh;background:var(--paper);color:var(--ink)}
+.preview-dialog::backdrop{background:#1c292a99}
+.preview-dialog .row{justify-content:space-between;margin-bottom:8px}
+.preview-dialog canvas{max-height:68vh;object-fit:contain}
+@media(max-width:350px){#floatingPreview{width:102px}.thumb-switch button{padding:5px 7px}}
 </style></head><body>
 <div id="loadingModal" class="load-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="loadingTitle"><div class="load-card"><h2 id="loadingTitle">素材を読み込み中</h2><p id="loadingMessage" role="status" aria-live="polite">準備中…</p><progress id="loadingProgress" aria-label="読み込み進捗"></progress><p id="loadingCount" class="load-count"></p></div></div>
 <header><div><h1>顔グラ工房</h1><small>ブラウザ制作ツール</small></div><button id="openAssets">素材管理</button></header>
@@ -46,7 +66,7 @@
 <section class="panel series-picker" aria-label="素材シリーズ"><div class="fields"><div class="field"><label for="seriesGroup">素材分類</label><select id="seriesGroup"><option value="mv">ツクールMV</option><option value="original">オリジナル</option></select></div><div class="field" id="tasteField" hidden><label for="seriesTaste">テイスト</label><select id="seriesTaste"></select></div></div><div id="seriesInfo" class="small"></div><div id="assetUpdateRow" class="asset-update-row" hidden><span id="assetUpdateInfo" class="small" role="status"></span><button id="checkAssetUpdates" type="button">素材の更新を確認</button></div></section><nav class="tabs" aria-label="操作"><button id="tabEdit" class="active">キャラクター</button><button id="tabBatch">表情シート</button></nav>
 <div class="work"><section class="panel preview"><div class="stage empty" id="stage"><canvas id="portrait" width="144" height="144" aria-label="キャラクタープレビュー"></canvas></div><div><div class="field"><label for="name">キャラクター名</label><input id="name" type="text" maxlength="60" placeholder="名前を入力"></div><div class="field" style="margin-top:8px"><label for="gender">素材タイプ</label><select id="gender" disabled><option>未読込</option></select></div></div><div class="full field"><label for="outputSize">出力解像度</label><select id="outputSize"><option value="444">444 × 444 px（高解像度）</option><option value="144">144 × 144 px（MV互換）</option></select></div><div class="full row"><button id="random" disabled>ランダム</button><button id="single" class="grow" disabled>PNG出力</button><button id="singleShare" disabled>共有</button></div><div class="full section-line"><h2>キャラクター保存</h2><div class="row"><button id="saveChar" disabled class="primary">保存</button><button id="newChar" disabled>新規</button><button id="duplicateChar" disabled>複製</button><button id="deleteChar" disabled class="danger">削除</button></div><select id="savedChars" aria-label="保存済みキャラ" style="margin-top:8px"><option value="">保存済みキャラを選ぶ</option></select><div class="backups"><button id="exportChar" disabled>設定ファイル出力</button><button id="importChar" disabled>設定ファイル読込</button><input id="charFile" type="file" accept=".json,application/json"></div><div class="small" id="saveHint" style="margin-top:7px">ブラウザ内に保存します。別端末や更新時に備え、設定ファイルも出力できます。</div><details id="mvImport" class="mv-import"><summary>ツクールMV設定の取り込み</summary><div class="mv-body"><button id="mvPaletteBtn" type="button">配色画像（gradients.png）を登録</button><input id="mvPaletteFile" type="file" accept="image/png,.png" hidden><div id="mvPaletteStatus" class="small mv-status">配色画像：未登録（初回のみ登録）</div><button id="mvJsonBtn" type="button">MV設定JSONを選ぶ</button><input id="mvJsonFile" type="file" accept=".json,application/json" hidden><div id="mvGenderPanel" hidden><div class="small mv-status" id="mvFileName"></div><label for="mvGender">読み込む素材タイプ</label><select id="mvGender"><option value="">選択してください</option><option value="Male">男性</option><option value="Female">女性</option><option value="Kid">子供</option></select><button id="mvApply" type="button" class="primary" style="margin-top:8px" disabled>キャラクターに反映</button></div><div class="small mv-status" id="mvMessage" aria-live="polite">配色画像のグラデーション全体を使って復元します。未照合の配色番号は近似です。</div></div></details></div></section>
 <div>
-<section id="editPage" class="panel"><h2>パーツ選択</h2><div id="hairStyleBox" class="hair-mode" hidden><label for="hairStyle">髪型テイスト</label><select id="hairStyle"><option value="full">一体型（24種）</option><option value="sharp">シャープ系（前後別）</option><option value="natural">ナチュラル系（前後別）</option></select></div><div id="categories" class="category-grid"></div><div id="partLabel" class="small">素材の取り込み後に表示します。</div><div id="parts" class="part-grid"></div><div class="section-line"><h2>カラー</h2><div id="hairMode" class="hair-mode" hidden><div class="hair-mode-row"><strong>髪色</strong><button id="hairSingle" type="button" class="active" aria-pressed="true">単色</button><button id="hairDual" type="button" aria-pressed="false">左右別色</button></div><div id="hairSplitSettings" class="hair-split-settings" hidden><div class="hair-split-color"><label for="hairRight">画面右側の髪色</label><button type="button" id="hairRight" class="color-dot" aria-label="画面右側の髪色を選ぶ" aria-expanded="false"></button><button id="hairRightReset" type="button">基本色に戻す</button></div><div><div class="small">境界の左右調整（0で顔の向きに合わせる）</div><div class="hair-split-range"><input type="range" id="hairBoundary" min="10" max="90" step="1" value="50" aria-label="髪色の境界の左右調整"><output id="hairBoundaryValue" for="hairBoundary">0%</output></div><div class="hair-split-bar" id="hairSplitBar"></div></div><div class="small">顔の向きに合わせて前髪・後ろ髪を自動で分割します。画面左側と眉は下の「髪・眉（基本色）」を使用します。</div></div></div><div id="colors" class="swatches"><span class="small">素材の取り込み後に表示します。</span></div><section id="colorEditor" class="color-editor" aria-label="色の選択" hidden>
+<section id="editPage" class="panel"><h2>パーツ選択</h2><div id="hairStyleBox" class="hair-mode" hidden><label for="hairStyle">髪型テイスト</label><select id="hairStyle"><option value="full">一体型（24種）</option><option value="sharp">シャープ系（前後別）</option><option value="natural">ナチュラル系（前後別）</option></select></div><div id="categories" class="category-grid"></div><div class="thumb-toolbar"><div id="partLabel" class="small">素材の取り込み後に表示します。</div><div class="thumb-switch" role="group" aria-label="サムネイル表示"><button type="button" data-thumb-mode="detail" aria-pressed="true" class="active">部分拡大</button><button type="button" data-thumb-mode="full" aria-pressed="false">全体</button></div></div><div id="parts" class="part-grid"></div><div class="section-line"><h2>カラー</h2><div id="hairMode" class="hair-mode" hidden><div class="hair-mode-row"><strong>髪色</strong><button id="hairSingle" type="button" class="active" aria-pressed="true">単色</button><button id="hairDual" type="button" aria-pressed="false">左右別色</button></div><div id="hairSplitSettings" class="hair-split-settings" hidden><div class="hair-split-color"><label for="hairRight">画面右側の髪色</label><button type="button" id="hairRight" class="color-dot" aria-label="画面右側の髪色を選ぶ" aria-expanded="false"></button><button id="hairRightReset" type="button">基本色に戻す</button></div><div><div class="small">境界の左右調整（0で顔の向きに合わせる）</div><div class="hair-split-range"><input type="range" id="hairBoundary" min="10" max="90" step="1" value="50" aria-label="髪色の境界の左右調整"><output id="hairBoundaryValue" for="hairBoundary">0%</output></div><div class="hair-split-bar" id="hairSplitBar"></div></div><div class="small">顔の向きに合わせて前髪・後ろ髪を自動で分割します。画面左側と眉は下の「髪・眉（基本色）」を使用します。</div></div></div><div id="colors" class="swatches"><span class="small">素材の取り込み後に表示します。</span></div><section id="colorEditor" class="color-editor" aria-label="色の選択" hidden>
 <div class="color-editor-head"><h3 id="colorEditorTitle">色の選択</h3><button id="colorEditorClose" type="button">閉じる</button></div>
 <div class="color-live"><canvas id="colorLive" width="144" height="144" aria-label="色変更プレビュー"></canvas><div><div class="small">選択中の色</div><div class="color-current"><i id="colorCurrentDot"></i><strong id="colorCurrentHex"></strong></div></div></div>
 <div id="hairPresets"></div>
@@ -54,11 +74,12 @@
 <div class="color-hue"><label for="colorHue" class="small">色相</label><input type="range" id="colorHue" min="0" max="359" step="1" value="0"></div>
 <div class="color-hex-row"><label for="colorHex" class="small">HEX</label><input id="colorHex" type="text" inputmode="text" maxlength="7" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="16進カラーコード"><button id="colorHexApply" type="button">反映</button></div><div id="colorHexError" class="small" aria-live="polite"></div></div>
 </section><button id="resetColor" disabled>すべて元の色に戻す</button><p class="small">MV取込色は実際の見た目に近い代表色を表示します。手動で色を変更すると独自の色調補正に切り替わります。</p></div><details class="section-line"><summary>表示順の調整</summary><p>素材によって前後関係が異なる場合、カテゴリを上下に移動できます。</p><div id="order"></div></details></section>
-<section id="batchPage" class="panel hidden"><h2>表情シートを作る</h2><p class="small">現在の髪型や衣装を固定して、目・眉、口、顔の装飾を組み合わせます。</p><h3>口の差分（基本シート）</h3><div class="row" style="margin-bottom:7px"><button id="allMouths">すべて選択</button><button id="noMouths">解除</button></div><div id="mouths" class="mouth-grid"></div>
+<section id="batchPage" class="panel hidden"><h2>表情シートを作る</h2><p class="small">現在の髪型や衣装を固定して、目・眉、口、顔の装飾を組み合わせます。</p><div class="thumb-toolbar"><h3>口の差分（基本シート）</h3><div class="thumb-switch" role="group" aria-label="サムネイル表示"><button type="button" data-thumb-mode="detail" aria-pressed="true" class="active">部分拡大</button><button type="button" data-thumb-mode="full" aria-pressed="false">全体</button></div></div><div class="row" style="margin-bottom:7px"><button id="allMouths">すべて選択</button><button id="noMouths">解除</button></div><div id="mouths" class="mouth-grid"></div>
 <h3>目・眉・顔の装飾</h3><div class="pattern-tabs" role="group" aria-label="差分の種類"><button id="pickEyes" type="button" aria-pressed="true">目 <span id="eyeNumber">0</span></button><button id="pickBrows" type="button" aria-pressed="false">眉 <span id="browNumber">0</span></button><button id="pickMarks" type="button" aria-pressed="false"><span id="markLabel">顔の装飾</span> <span id="markNumber">0</span></button></div><div class="row" style="margin:8px 0"><button id="allPatterns">すべて選択</button><button id="noPatterns">解除</button><span id="expressionTitle" class="small"></span></div><div id="expressionParts" class="mouth-grid pattern-grid"></div><p class="small" id="patternSummary"></p><p class="small" id="fixedMarkHint" hidden>固定の顔装飾（傷跡など）はすべての表情に残ります。ここで選ぶのは赤面・汗・涙などの表情装飾です。</p>
 <h3>出力形式</h3><div class="field"><label for="sheetOutputSize">1マスの解像度</label><select id="sheetOutputSize"><option value="444">444 × 444 px（高解像度）</option><option value="144">144 × 144 px（MV互換）</option></select><span class="small" id="outputDimensions"></span></div><div class="fields"><div class="field"><label for="cols">列数</label><select id="cols"><option value="4">4列</option><option value="2">2列</option><option value="8">8列</option></select></div><div class="field"><label for="rows">行数</label><select id="rows"><option value="2">2行</option><option value="4">4行</option><option value="1">1行</option></select></div></div><div class="stats"><span>表情 <strong id="count">0</strong> 種</span><span>シート <strong id="sheetCount">0</strong> 枚</span></div><p id="batchLimit" class="small" hidden>一度に250シートまでです。選択数を減らしてください。</p><div class="row"><button id="generate" class="primary grow" disabled>一括生成</button><button id="savePreset" disabled>プリセット保存</button><button id="loadPreset" disabled>呼出</button></div><p class="small">目・眉と装飾の組み合わせごとにシートを作成し、口の差分が入りきらなければ次のシートへ分割します。余ったマスは透過になります。</p>
 <div id="results" class="section-line hidden"><div class="row"><h2 class="grow" style="margin:0">生成したシート</h2><button id="zipOut" class="primary">ZIP保存</button><button id="zipShare">共有</button></div><div id="resultGrid" class="result-grid" style="margin-top:10px"></div></div></section></div></div>
-<footer class="footer">素材と設定は端末内に保存されます。</footer></main>
+<footer class="footer">素材と設定は端末内に保存されます。</footer><aside id="floatingPreview" hidden aria-label="追従プレビュー"><div class="mini-header"><button id="miniDrag" type="button" aria-label="プレビューを移動（ドラッグまたは矢印キー）"><span aria-hidden="true">⠿</span><span>全体</span></button><button id="miniCollapse" type="button" aria-label="プレビューを折りたたむ" aria-expanded="true">−</button></div><button id="miniExpand" type="button" aria-label="大きな全体プレビューを表示"><canvas id="miniPortrait" width="144" height="144"></canvas><span id="miniCaption">拡大</span></button></aside></main>
+<dialog id="largePreview" class="preview-dialog" aria-labelledby="largePreviewLabel"><div class="row"><strong id="largePreviewLabel">全体プレビュー</strong><button id="closeLargePreview" type="button">閉じる</button></div><canvas id="largePortrait" width="144" height="144" aria-label="拡大プレビュー"></canvas></dialog>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), encoder=new TextEncoder(), decoder=new TextDecoder();
@@ -234,7 +255,7 @@ function refreshSeries(){refreshOutput();
 }
 let modalTimer=0;
 function showLoading(message,done=null,total=null){$('loadingMessage').textContent=message;let p=$('loadingProgress');if(total>0){p.max=total;p.value=done;$('loadingCount').textContent=done+' / '+total+' 件'}else{p.removeAttribute('value');$('loadingCount').textContent=''}}
-function lockSeries(v){seriesLocked=v;document.querySelector('main').inert=v;document.querySelector('header').inert=v;clearTimeout(modalTimer);if(v){showLoading('素材を確認中');$('checkAssetUpdates').disabled=true;modalTimer=setTimeout(()=>{if(seriesLocked)$('loadingModal').hidden=false},120)}else{$('loadingModal').hidden=true;$('checkAssetUpdates').disabled=false}}
+function lockSeries(v){seriesLocked=v;scheduleMiniVisibility();document.querySelector('main').inert=v;document.querySelector('header').inert=v;clearTimeout(modalTimer);if(v){showLoading('素材を確認中');$('checkAssetUpdates').disabled=true;modalTimer=setTimeout(()=>{if(seriesLocked)$('loadingModal').hidden=false},120)}else{$('loadingModal').hidden=true;$('checkAssetUpdates').disabled=false}}
 
 async function getSeriesArchives(id){if(archiveCache.has(id))return archiveCache.get(id);let a=db?await readDB(archiveKey(id))||[]:[];archiveCache.set(id,a);return a}
 async function switchSeries(id){
@@ -310,11 +331,105 @@ function normalizeBatch(raw,s=state){
 function batchPairs(b=batch){return b.eyes.flatMap(eyes=>b.brows.map(brows=>({eyes,brows})))}
 function batchCounts(b=batch){let combinations=b.eyes.length*b.brows.length*b.marks.length,mouths=b.mouths.length;return {combinations,expressions:combinations*mouths,sheets:combinations*Math.ceil(mouths/(b.cols*b.rows))}}
 function applyPart(p,v){state.parts[p]=v;if((seriesId===MV||modularHair()||femalePairedHair())&&p==='RearHair1'&&getCats().RearHair2)state.parts.RearHair2=getCats().RearHair2[v]?v:null;if(p==='Clothing2'&&getCats().Clothing1)state.parts.Clothing1=getCats().Clothing1[v]?v:null;if(p==='Cloak1'&&getCats().Cloak2)state.parts.Cloak2=getCats().Cloak2[v]?v:null;syncModular(state);refreshEdit();refreshPreview();scheduleStore()}
-function refreshPreview(){if(!has())return;drawInto($('portrait'),state);$('stage').classList.remove('empty');$('name').value=state.name;$('gender').value=state.gender}
+function refreshPreview(){if(!has())return;batchPreview=null;drawInto($('portrait'),state);$('stage').classList.remove('empty');$('name').value=state.name;$('gender').value=state.gender;updateMiniImage();scheduleMiniVisibility()}
+
+// Thumbnail-only zoom. The union of the source planes gives every variant the
+// same crop for its category, including "none", independently of hair/clothes.
+let thumbMode='detail',thumbBoundsCache=new WeakMap();
+function imageAlphaBounds(img){
+ if(!img)return null;
+ if(thumbBoundsCache.has(img))return thumbBoundsCache.get(img);
+ let w=img.naturalWidth||img.width,h=img.naturalHeight||img.height,c=makeCanvas(w,h),ctx=c.getContext('2d',{willReadFrequently:true});
+ ctx.drawImage(img,0,0,w,h);let p=ctx.getImageData(0,0,w,h).data,x0=w,y0=h,x1=-1,y1=-1;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(p[(y*w+x)*4+3]>=48){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)}
+ let b=x1<0?null:[x0/w,y0/h,(x1+1)/w,(y1+1)/h];thumbBoundsCache.set(img,b);return b;
+}
+function unionThumbBounds(bounds){let b=bounds.filter(Boolean);return b.length?[Math.min(...b.map(x=>x[0])),Math.min(...b.map(x=>x[1])),Math.max(...b.map(x=>x[2])),Math.max(...b.map(x=>x[3]))]:null}
+function categoryThumbBounds(cats,cat){return unionThumbBounds(Object.values(cats[cat]||{}).flatMap(layers=>layers.map(l=>imageAlphaBounds(l.img))))}
+function thumbnailCrop(cat,s=state){
+ if(thumbMode!=='detail')return null;
+ let cats=assets[s.gender]||{},keys=[],minimum=.30,pad=1.30;
+ if(cat==='Eyes'){keys=['Eyes'];minimum=.38}
+ else if(cat==='Eyebrows'){keys=['Eyes','Eyebrows'];minimum=.40}
+ else if(cat==='Nose'){keys=['Nose'];minimum=.27}
+ else if(cat==='Mouth'){keys=['Mouth'];minimum=.28}
+ else if(['FacialMark','FixedMark','Glasses'].includes(cat)){keys=['Eyes','Eyebrows','Nose','Mouth',cat];minimum=.52;pad=1.42}
+ else if(cat==='Ears'||(cat==='AccB'&&seriesId===FANTASY&&s.gender==='Female')){keys=[cat];minimum=.30;pad=1.40}
+ else return null;
+ let b=unionThumbBounds(keys.map(k=>categoryThumbBounds(cats,k)));if(!b)return null;
+ let span=Math.min(1,Math.max(minimum,Math.max(b[2]-b[0],b[3]-b[1])*pad));
+ if(span>=.95)return null;
+ let x=Math.max(0,Math.min(1-span,(b[0]+b[2]-span)/2)),y=Math.max(0,Math.min(1-span,(b[1]+b[3]-span)/2));
+ return [x,y,span];
+}
+function renderThumbnail(s,cat){
+ let src=render(s),crop=thumbnailCrop(cat,s),c=makeCanvas(144,144),ctx=c.getContext('2d');
+ ctx.imageSmoothingQuality='high';
+ if(crop){let [x,y,w]=crop;ctx.drawImage(src,x*src.width,y*src.height,w*src.width,w*src.height,0,0,144,144)}
+ else ctx.drawImage(src,0,0,144,144);
+ return c;
+}
+function updateThumbButtons(){
+ let canDetail=['Eyes','Eyebrows','Nose','Mouth','FacialMark','FixedMark','Glasses','Ears'].includes(currentCategory)||(currentCategory==='AccB'&&seriesId===FANTASY&&state.gender==='Female');
+ document.querySelectorAll('[data-thumb-mode]').forEach(b=>{
+  let edit=b.closest('#editPage'),available=!edit||canDetail,mode=available?thumbMode:'full',yes=b.dataset.thumbMode===mode;
+  b.disabled=!available&&b.dataset.thumbMode==='detail';b.classList.toggle('active',yes);b.setAttribute('aria-pressed',String(yes));
+ });
+}
+function setThumbMode(mode){
+ if(!['detail','full'].includes(mode)||thumbMode===mode)return;
+ thumbMode=mode;
+ updateThumbButtons();
+ if(has()){if(tab==='batch')refreshBatch();else refreshEdit()}
+}
+let miniCollapsed=false,miniPosition=null,miniDragState=null,batchPreview=null,miniFrame=0;
+function copyMiniImage(target,source){let n=target.id==='largePortrait'?size:144;target.width=n;target.height=n;let ctx=target.getContext('2d');ctx.imageSmoothingQuality='high';ctx.drawImage(source,0,0,n,n)}
+function updateMiniImage(){
+ if(!has())return;
+ let sample=tab==='batch'&&batchPreview,source=sample?render(sample.state):$('portrait');
+ copyMiniImage($('miniPortrait'),source);
+ $('miniCaption').textContent=sample?sample.label:'拡大';
+ $('largePreviewLabel').textContent=sample?'表情見本：'+sample.label:'全体プレビュー';
+ if($('largePreview').open)copyMiniImage($('largePortrait'),source);
+}
+function showBatchSample(s,label,checked){batchPreview=checked?{state:s,label}:null;updateMiniImage();scheduleMiniVisibility()}
+function clampMiniPosition(x,y){
+ let box=$('floatingPreview'),gap=8,w=box.offsetWidth,h=box.offsetHeight;
+ return {x:Math.max(gap,Math.min(Math.max(gap,window.innerWidth-w-gap),x)),y:Math.max(gap,Math.min(Math.max(gap,window.innerHeight-h-gap),y))};
+}
+function placeMini(x,y){
+ let b=$('floatingPreview');miniPosition=clampMiniPosition(x,y);b.style.left=miniPosition.x+'px';b.style.top=miniPosition.y+'px';b.style.right='auto';b.style.bottom='auto';
+}
+function updateMiniVisibility(){
+ let b=$('floatingPreview'),stage=$('stage').getBoundingClientRect(),dialog=$('largePreview');
+ b.hidden=!has()||seriesLocked||busy||dialog.open||(!(tab==='batch'&&batchPreview)&&stage.bottom>Math.max(0,document.querySelector('.tabs').getBoundingClientRect().bottom));
+ if(!b.hidden&&miniPosition)placeMini(miniPosition.x,miniPosition.y);
+}
+function scheduleMiniVisibility(){if(!miniFrame)miniFrame=requestAnimationFrame(()=>{miniFrame=0;updateMiniVisibility()})}
+function toggleMini(){
+ let b=$('floatingPreview');miniCollapsed=!miniCollapsed;b.classList.toggle('collapsed',miniCollapsed);
+ $('miniCollapse').textContent=miniCollapsed?'+':'−';$('miniCollapse').setAttribute('aria-expanded',String(!miniCollapsed));$('miniCollapse').setAttribute('aria-label',miniCollapsed?'プレビューを表示':'プレビューを折りたたむ');
+ if(miniPosition)placeMini(miniPosition.x,miniPosition.y);
+}
+function initMiniPreview(){
+ document.querySelectorAll('[data-thumb-mode]').forEach(b=>b.onclick=()=>setThumbMode(b.dataset.thumbMode));
+ $('miniCollapse').onclick=toggleMini;
+ let drag=$('miniDrag');
+ drag.addEventListener('pointerdown',e=>{if(e.button!==0||!e.isPrimary)return;let r=$('floatingPreview').getBoundingClientRect();miniDragState={id:e.pointerId,x:e.clientX-r.left,y:e.clientY-r.top};drag.setPointerCapture(e.pointerId)});
+ drag.addEventListener('pointermove',e=>{if(miniDragState?.id===e.pointerId)placeMini(e.clientX-miniDragState.x,e.clientY-miniDragState.y)});
+ for(let type of ['pointerup','pointercancel','lostpointercapture'])drag.addEventListener(type,e=>{if(miniDragState?.id===e.pointerId)miniDragState=null});
+ drag.addEventListener('keydown',e=>{let delta={ArrowLeft:[-16,0],ArrowRight:[16,0],ArrowUp:[0,-16],ArrowDown:[0,16]}[e.key];if(!delta)return;e.preventDefault();let r=$('floatingPreview').getBoundingClientRect();placeMini(r.left+delta[0],r.top+delta[1])});
+ $('miniExpand').onclick=()=>{let dialog=$('largePreview');dialog.showModal();updateMiniImage();updateMiniVisibility()};
+ $('closeLargePreview').onclick=()=>$('largePreview').close();
+ $('largePreview').addEventListener('close',()=>{updateMiniVisibility();$('miniExpand').focus({preventScroll:true})});
+ window.addEventListener('scroll',scheduleMiniVisibility,{passive:true});window.addEventListener('resize',scheduleMiniVisibility);
+ if(window.visualViewport)window.visualViewport.addEventListener('resize',scheduleMiniVisibility);
+}
+
 function renderSelect(sel,values,selected,allowNone=false){clear(sel);if(allowNone)sel.append(el('option',{value:''},'なし'));for(let v of values)sel.append(el('option',{value:String(v)},'パーツ '+String(v).padStart(2,'0')));if(selected!==null&&selected!==undefined)sel.value=String(selected);if(sel.selectedIndex<0)sel.selectedIndex=0}
 function samePart(s,cat,v){let cs=clone(s);cs.parts[cat]=v;if((seriesId===MV||modularHair(s)||femalePairedHair(s))&&cat==='RearHair1'&&getCats().RearHair2)cs.parts.RearHair2=getCats().RearHair2[v]?v:null;if(cat==='Clothing2'&&getCats().Clothing1)cs.parts.Clothing1=getCats().Clothing1[v]?v:null;if(cat==='Cloak1'&&getCats().Cloak2)cs.parts.Cloak2=getCats().Cloak2[v]?v:null;return syncModular(cs)}
-function refreshEdit(keepPicker=false){if(!has())return;let cats=getCats(),mode=hairStyleFor(state);$('hairStyleBox').hidden=!mode;if(mode)$('hairStyle').value=mode;let shown=[...new Set([...orderUI,...Object.keys(cats)])].filter(x=>x in cats&&(!femalePairedHair()||x!=='RearHair2')&&(!mode||x!=='RearHair2'&&(mode!=='full'||x!=='RearHair1')));if(!shown.includes(currentCategory))currentCategory=shown[0];clear($('categories'));for(let cat of shown){let b=el('button',{className:cat===currentCategory?'active':''});b.append(el('b',{},((mode||femalePairedHair())&&cat==='RearHair1'?'後ろ髪':labels[cat]||cat)),el('span',{},state.parts[cat]==null?'なし':'#'+partNum(cat,state.parts[cat])));b.onclick=()=>{currentCategory=cat;refreshEdit()};$('categories').append(b)}
- $('partLabel').textContent=((mode||femalePairedHair())&&currentCategory==='RearHair1'?'後ろ髪':labels[currentCategory]||currentCategory)+' · '+styleIds(currentCategory).length+'種類';clear($('parts'));let options=styleIds(currentCategory);if(optional.has(currentCategory))options=[null,...options];for(let v of options){let b=el('button',{className:'part'+(state.parts[currentCategory]===v?' active':'')});b.setAttribute('aria-label',(labels[currentCategory]||currentCategory)+' '+(v===null?'なし':v));b.setAttribute('aria-pressed',String(state.parts[currentCategory]===v));b.append(render(samePart(state,currentCategory,v)),el('span',{},v===null?'なし':partNum(currentCategory,v)));b.onclick=()=>applyPart(currentCategory,v);$('parts').append(b)}
+function refreshEdit(keepPicker=false){if(!has())return;let cats=getCats(),mode=hairStyleFor(state);$('hairStyleBox').hidden=!mode;if(mode)$('hairStyle').value=mode;let shown=[...new Set([...orderUI,...Object.keys(cats)])].filter(x=>x in cats&&(!femalePairedHair()||x!=='RearHair2')&&(!mode||x!=='RearHair2'&&(mode!=='full'||x!=='RearHair1')));if(!shown.includes(currentCategory))currentCategory=shown[0];updateThumbButtons();clear($('categories'));for(let cat of shown){let b=el('button',{className:cat===currentCategory?'active':''});b.append(el('b',{},((mode||femalePairedHair())&&cat==='RearHair1'?'後ろ髪':labels[cat]||cat)),el('span',{},state.parts[cat]==null?'なし':'#'+partNum(cat,state.parts[cat])));b.onclick=()=>{currentCategory=cat;refreshEdit()};$('categories').append(b)}
+ $('partLabel').textContent=((mode||femalePairedHair())&&currentCategory==='RearHair1'?'後ろ髪':labels[currentCategory]||currentCategory)+' · '+styleIds(currentCategory).length+'種類';clear($('parts'));let options=styleIds(currentCategory);if(optional.has(currentCategory))options=[null,...options];for(let v of options){let b=el('button',{className:'part'+(state.parts[currentCategory]===v?' active':'')});b.setAttribute('aria-label',(labels[currentCategory]||currentCategory)+' '+(v===null?'なし':v));b.setAttribute('aria-pressed',String(state.parts[currentCategory]===v));b.append(renderThumbnail(samePart(state,currentCategory,v),currentCategory),el('span',{},v===null?'なし':partNum(currentCategory,v)));b.onclick=()=>applyPart(currentCategory,v);$('parts').append(b)}
  refreshColors(keepPicker);refreshOrder()}
 // The imported ramp is authoritative; this color is only a UI representative.
 // Use the actual opaque source pixels mapped through that ramp, prefer the
@@ -435,14 +550,15 @@ function refreshExpression(){
  for(let v of values){
   let p={...pair},mark=null;if(cat==='Eyes')p.eyes=v;if(cat==='Eyebrows')p.brows=v;if(cat==='FacialMark')mark=v;
   let label=v===null?'なし':(cat==='FacialMark'?'装飾':opt.label)+' '+String(v).padStart(2,'0');
-  addBatchCheck(container,label,batch[opt.key].includes(v),render(getBatchState(p,state.parts.Mouth,mark)),checked=>{
+  let sample=getBatchState(p,state.parts.Mouth,mark);
+  addBatchCheck(container,label,batch[opt.key].includes(v),renderThumbnail(sample,cat),checked=>{showBatchSample(sample,label,checked);
    batch[opt.key]=checked?[...batch[opt.key],v]:batch[opt.key].filter(x=>x!==v);batch[opt.key].sort((a,b)=>a===null?-1:b===null?1:a-b);updateCount();scheduleStore();
   });
  }
 }
 function refreshBatch(){
  if(!has())return;batch=normalizeBatch(batch,state);refreshExpression();$('cols').value=batch.cols;$('rows').value=batch.rows;clear($('mouths'));
- for(let v of ids('Mouth'))addBatchCheck($('mouths'),'口 '+String(v).padStart(2,'0'),batch.mouths.includes(v),render(getBatchState({eyes:state.parts.Eyes,brows:state.parts.Eyebrows},v,state.parts.FacialMark)),checked=>{batch.mouths=checked?[...batch.mouths,v]:batch.mouths.filter(x=>x!==v);batch.mouths.sort((a,b)=>a-b);updateCount();scheduleStore()});
+ for(let v of ids('Mouth')){let label='口 '+String(v).padStart(2,'0'),sample=getBatchState({eyes:state.parts.Eyes,brows:state.parts.Eyebrows},v,state.parts.FacialMark);addBatchCheck($('mouths'),label,batch.mouths.includes(v),renderThumbnail(sample,'Mouth'),checked=>{showBatchSample(sample,label,checked);batch.mouths=checked?[...batch.mouths,v]:batch.mouths.filter(x=>x!==v);batch.mouths.sort((a,b)=>a-b);updateCount();scheduleStore()})}
  updateCount();
 }
 function updateCount(){refreshOutput();
@@ -451,7 +567,7 @@ function updateCount(){refreshOutput();
  $('count').textContent=n.expressions;$('sheetCount').textContent=n.sheets;$('batchLimit').hidden=n.sheets<=sheetLimit();$('batchLimit').textContent='この解像度・配置では一度に'+sheetLimit()+'シートまでです。選択数を減らしてください。';
  $('generate').disabled=!has()||!n.sheets||n.sheets>sheetLimit()||busy;$('savePreset').disabled=!has()||!n.sheets;$('loadPreset').disabled=!has()||!presets[presetKey()];
 }
-function setup(){refreshSeries();let ready=has();for(let id of ['gender','random','single','singleShare','saveChar','newChar','duplicateChar','exportChar','importChar','resetColor','clearAssets','pickEyes','pickBrows','pickMarks','allPatterns','noPatterns','allMouths','noMouths'])$(id).disabled=!ready;clear($('gender'));for(let g of Object.keys(assets))$('gender').append(el('option',{value:g},({Female:'女性',Male:'男性',Kid:'子供'})[g]||g));if(!ready){closeColorEditor();$('hairStyleBox').hidden=true;$('hairMode').hidden=true;$('zipOut').disabled=true;$('zipShare').disabled=true;$('gender').append(el('option',{},'未読込'));$('stage').classList.add('empty');$('portrait').width=size;$('portrait').height=size;$('name').value=state.name||'';for(let x of ['categories','parts','colors','order','mouths','expressionParts'])clear($(x));$('assetInfo').textContent='ZIP未読込';$('partLabel').textContent='素材の取り込み後に表示します。';updateCount();refreshSaved();$('importChar').disabled=false;return}$('clearAssets').disabled=seriesId===FANTASY&&!archives.length;$('zipOut').disabled=false;$('zipShare').disabled=false;if(!(state.gender in assets)){state=initState(Object.keys(assets)[0]);activeId=null;initBatch()}state=normalize(state);$('gender').value=state.gender;$('assetInfo').textContent=fileCount+'枚のPNG · '+Object.keys(assets).map(g=>({Female:'女性',Male:'男性',Kid:'子供'})[g]||g).join(' / ')+(skipped?' · 予備・不明形式 '+skipped+'件を除外':'');refreshPreview();refreshEdit();if(tab==='batch')refreshBatch();else{batch=normalizeBatch(batch,state);clear($('mouths'));clear($('expressionParts'));updateCount()}refreshSaved()}
+function setup(){refreshSeries();let ready=has();if(!ready){batchPreview=null;$('floatingPreview').hidden=true}for(let id of ['gender','random','single','singleShare','saveChar','newChar','duplicateChar','exportChar','importChar','resetColor','clearAssets','pickEyes','pickBrows','pickMarks','allPatterns','noPatterns','allMouths','noMouths'])$(id).disabled=!ready;clear($('gender'));for(let g of Object.keys(assets))$('gender').append(el('option',{value:g},({Female:'女性',Male:'男性',Kid:'子供'})[g]||g));if(!ready){closeColorEditor();$('hairStyleBox').hidden=true;$('hairMode').hidden=true;$('zipOut').disabled=true;$('zipShare').disabled=true;$('gender').append(el('option',{},'未読込'));$('stage').classList.add('empty');$('portrait').width=size;$('portrait').height=size;$('name').value=state.name||'';for(let x of ['categories','parts','colors','order','mouths','expressionParts'])clear($(x));$('assetInfo').textContent='ZIP未読込';$('partLabel').textContent='素材の取り込み後に表示します。';updateCount();refreshSaved();$('importChar').disabled=false;return}$('clearAssets').disabled=seriesId===FANTASY&&!archives.length;$('zipOut').disabled=false;$('zipShare').disabled=false;if(!(state.gender in assets)){state=initState(Object.keys(assets)[0]);activeId=null;initBatch()}state=normalize(state);$('gender').value=state.gender;$('assetInfo').textContent=fileCount+'枚のPNG · '+Object.keys(assets).map(g=>({Female:'女性',Male:'男性',Kid:'子供'})[g]||g).join(' / ')+(skipped?' · 予備・不明形式 '+skipped+'件を除外':'');refreshPreview();refreshEdit();if(tab==='batch')refreshBatch();else{batch=normalizeBatch(batch,state);clear($('mouths'));clear($('expressionParts'));updateCount()}refreshSaved()}
 function refreshSaved(){let s=$('savedChars');clear(s);s.append(el('option',{value:''},'保存済みキャラを選ぶ'));for(let c of chars.filter(c=>seriesOf(c.state)===seriesId))s.append(el('option',{value:c.id},c.state.name||'名称未設定'));s.value=activeId||'';$('deleteChar').disabled=!activeId;$('duplicateChar').disabled=!has()||!chars.some(c=>c.id===activeId)}
 async function openDB(){return await new Promise((res,rej)=>{let r=indexedDB.open('faceWorkshop-web-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('data');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 function readDB(k){return new Promise((res,rej)=>{let r=db.transaction('data').objectStore('data').get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
@@ -461,7 +577,7 @@ async function persistArchives(){archiveCache.set(seriesId,archives);if(db)try{a
 function zipEntries(buffer){let b=new Uint8Array(buffer),v=new DataView(buffer);let e=-1;for(let i=b.length-22;i>=Math.max(0,b.length-65557);i--)if(v.getUint32(i,true)===0x06054b50){e=i;break}if(e<0)throw Error('ZIPの終端が見つかりません');let n=v.getUint16(e+10,true),p=v.getUint32(e+16,true);if(n>10000)throw Error('ZIPの件数が多すぎます');let list=[];for(let i=0;i<n;i++){if(v.getUint32(p,true)!==0x02014b50)throw Error('ZIPの目録が壊れています');let flags=v.getUint16(p+8,true),method=v.getUint16(p+10,true),compressed=v.getUint32(p+20,true),plain=v.getUint32(p+24,true),nl=v.getUint16(p+28,true),xl=v.getUint16(p+30,true),cl=v.getUint16(p+32,true),local=v.getUint32(p+42,true),name=decoder.decode(b.subarray(p+46,p+46+nl));p+=46+nl+xl+cl;if(!name.toLowerCase().endsWith('.png'))continue;if(flags&1)throw Error('暗号化されたZIPは未対応です');if(plain>2_000_000)continue;let start=local+30+v.getUint16(local+26,true)+v.getUint16(local+28,true);if(v.getUint32(local,true)!==0x04034b50||start+compressed>b.length)throw Error('ZIP内の画像が破損しています');list.push({name,method,bytes:b.subarray(start,start+compressed),plain})}return list}
 async function unpack(entry){if(entry.method===0)return entry.bytes;if(entry.method!==8)throw Error('未対応のZIP圧縮方式です');if(!('DecompressionStream' in window))throw Error('このブラウザではZIP解凍ができません');let stream=new Blob([entry.bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));let r=new Uint8Array(await new Response(stream).arrayBuffer());if(r.length!==entry.plain)throw Error('ZIP内の画像サイズが不正です');return r}
 async function imgFrom(bytes,targetSeries){let blob=new Blob([bytes],{type:'image/png'});let url=URL.createObjectURL(blob);try{let img=new Image();img.src=url;await img.decode();if(img.naturalWidth!==img.naturalHeight||![144,...(targetSeries===MV?[]:[444])].includes(img.naturalWidth))throw Error('画像寸法非対応');return img}finally{URL.revokeObjectURL(url)}}
-function showTab(t){tab=t;$('tabEdit').classList.toggle('active',t==='edit');$('tabBatch').classList.toggle('active',t==='batch');$('editPage').classList.toggle('hidden',t!=='edit');$('batchPage').classList.toggle('hidden',t!=='batch');if(t==='batch'&&has())refreshBatch()}
+function showTab(t){tab=t;batchPreview=null;updateMiniImage();scheduleMiniVisibility();$('tabEdit').classList.toggle('active',t==='edit');$('tabBatch').classList.toggle('active',t==='batch');$('editPage').classList.toggle('hidden',t!=='edit');$('batchPage').classList.toggle('hidden',t!=='batch');if(has()){if(t==='batch')refreshBatch();else refreshEdit()}scheduleMiniVisibility()}
 function safeName(s){return (s||'character').replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').slice(0,60)}
 function renderOutput(s){let c=render(s),n=outputCell();if(c.width===n)return c;let out=makeCanvas(n,n),ctx=out.getContext("2d");ctx.imageSmoothingQuality="high";ctx.drawImage(c,0,0,n,n);return out}
 function blobOf(c){return new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(Error('PNG出力失敗')),'image/png'))}
@@ -471,7 +587,7 @@ let crcTable=Array.from({length:256},(_,i)=>{for(let j=0;j<8;j++)i=i&1?0xedb8832
 function crc32(a){let c=0xffffffff;for(let b of a)c=crcTable[(c^b)&255]^(c>>>8);return (c^0xffffffff)>>>0}
 async function packZip(items){let parts=[],central=[],offset=0;for(let item of items){let data=new Uint8Array(await item.blob.arrayBuffer()),name=encoder.encode(item.name),crc=crc32(data),lh=new Uint8Array(30+name.length),l=new DataView(lh.buffer);l.setUint32(0,0x04034b50,true);l.setUint16(4,20,true);l.setUint16(6,0x800,true);l.setUint32(14,crc,true);l.setUint32(18,data.length,true);l.setUint32(22,data.length,true);l.setUint16(26,name.length,true);lh.set(name,30);let ch=new Uint8Array(46+name.length),v=new DataView(ch.buffer);v.setUint32(0,0x02014b50,true);v.setUint16(4,20,true);v.setUint16(6,20,true);v.setUint16(8,0x800,true);v.setUint32(16,crc,true);v.setUint32(20,data.length,true);v.setUint32(24,data.length,true);v.setUint16(28,name.length,true);v.setUint32(42,offset,true);ch.set(name,46);central.push(ch);parts.push(lh,data);offset+=lh.length+data.length}let end=new Uint8Array(22),e=new DataView(end.buffer);e.setUint32(0,0x06054b50,true);e.setUint16(8,items.length,true);e.setUint16(10,items.length,true);e.setUint32(12,central.reduce((s,a)=>s+a.length,0),true);e.setUint32(16,offset,true);return new Blob([...parts,...central,end],{type:'application/zip'})}
 function clearResults(){for(let a of out)if(a.url)URL.revokeObjectURL(a.url);out=[];clear($('resultGrid'));$('results').classList.add('hidden')}
-async function generate(){busy=true;updateCount();clearResults();try{let cap=batch.cols*batch.rows,nn=0;let config=clone(batch),s=clone(state);let markList=config.marks,pairs=batchPairs(config),total=batchCounts(config).sheets;if(total>sheetLimit())throw Error('一度に'+sheetLimit()+'シートまで出力できます');let cell=outputCell();for(let p of pairs)for(let mark of markList)for(let j=0;j<config.mouths.length;j+=cap){let cvs=makeCanvas(config.cols*cell,config.rows*cell),ctx=cvs.getContext('2d');for(let k=0;k<Math.min(cap,config.mouths.length-j);k++){let o=clone(s);Object.assign(o.parts,{Eyes:p.eyes,Eyebrows:p.brows,Mouth:config.mouths[j+k],FacialMark:mark});ctx.imageSmoothingQuality="high";ctx.drawImage(render(o),(k%config.cols)*cell,Math.floor(k/config.cols)*cell,cell,cell)}let blob=await blobOf(cvs),name=safeName(s.name)+'_'+String(++nn).padStart(3,'0')+'.png',url=URL.createObjectURL(blob);out.push({blob,name,url,label:(p.name||'目'+p.eyes+'眉'+p.brows)+(mark===null?' / 装飾なし':' / 装飾 '+mark)});setStatus('一括生成 '+nn+' / '+total);await new Promise(r=>setTimeout(r,0))}for(let a of out){let card=el('div',{className:'result-card'}),row=el('div',{className:'row'});let d=el('button',{},'PNG保存'),sh=el('button',{},'共有');d.onclick=()=>download(a.blob,a.name);sh.onclick=()=>share(a.blob,a.name);row.append(d,sh);card.append(el('img',{src:a.url,alt:a.label}),el('div',{className:'small'},a.label+' · '+a.name),row);$('resultGrid').append(card)}$('results').classList.remove('hidden');setStatus(out.length+'枚の顔グラシートを生成しました。')}catch(e){clearResults();setStatus(e.message,true)}finally{busy=false;updateCount()}}
+async function generate(){busy=true;scheduleMiniVisibility();updateCount();clearResults();try{let cap=batch.cols*batch.rows,nn=0;let config=clone(batch),s=clone(state);let markList=config.marks,pairs=batchPairs(config),total=batchCounts(config).sheets;if(total>sheetLimit())throw Error('一度に'+sheetLimit()+'シートまで出力できます');let cell=outputCell();for(let p of pairs)for(let mark of markList)for(let j=0;j<config.mouths.length;j+=cap){let cvs=makeCanvas(config.cols*cell,config.rows*cell),ctx=cvs.getContext('2d');for(let k=0;k<Math.min(cap,config.mouths.length-j);k++){let o=clone(s);Object.assign(o.parts,{Eyes:p.eyes,Eyebrows:p.brows,Mouth:config.mouths[j+k],FacialMark:mark});ctx.imageSmoothingQuality="high";ctx.drawImage(render(o),(k%config.cols)*cell,Math.floor(k/config.cols)*cell,cell,cell)}let blob=await blobOf(cvs),name=safeName(s.name)+'_'+String(++nn).padStart(3,'0')+'.png',url=URL.createObjectURL(blob);out.push({blob,name,url,label:(p.name||'目'+p.eyes+'眉'+p.brows)+(mark===null?' / 装飾なし':' / 装飾 '+mark)});setStatus('一括生成 '+nn+' / '+total);await new Promise(r=>setTimeout(r,0))}for(let a of out){let card=el('div',{className:'result-card'}),row=el('div',{className:'row'});let d=el('button',{},'PNG保存'),sh=el('button',{},'共有');d.onclick=()=>download(a.blob,a.name);sh.onclick=()=>share(a.blob,a.name);row.append(d,sh);card.append(el('img',{src:a.url,alt:a.label}),el('div',{className:'small'},a.label+' · '+a.name),row);$('resultGrid').append(card)}$('results').classList.remove('hidden');setStatus(out.length+'枚の顔グラシートを生成しました。')}catch(e){clearResults();setStatus(e.message,true)}finally{busy=false;updateCount();scheduleMiniVisibility()}}
 $('seriesGroup').onchange=async()=>{await switchSeries($('seriesGroup').value===MV?MV:$('seriesTaste').value||FANTASY);refreshSeries()};
 $('seriesTaste').onchange=async()=>{await switchSeries($('seriesTaste').value);refreshSeries()};
 $('addSeries').onclick=async()=>{
@@ -584,10 +700,10 @@ $('charFile').onchange=async e=>{let f=e.target.files[0];e.target.value='';if(!f
 $('tabEdit').onclick=()=>showTab('edit');$('tabBatch').onclick=()=>showTab('batch');
 for(let [id,cat] of [['pickEyes','Eyes'],['pickBrows','Eyebrows'],['pickMarks','FacialMark']])$(id).onclick=()=>{expressionCategory=cat;refreshExpression()};
 $('allPatterns').onclick=()=>{batch[patternOptions[expressionCategory].key]=patternValues(expressionCategory);refreshExpression();updateCount();scheduleStore()};
-$('noPatterns').onclick=()=>{batch[patternOptions[expressionCategory].key]=[];refreshExpression();updateCount();scheduleStore()};
-$('allMouths').onclick=()=>{batch.mouths=ids('Mouth');refreshBatch();scheduleStore()};$('noMouths').onclick=()=>{batch.mouths=[];refreshBatch();scheduleStore()};
+$('noPatterns').onclick=()=>{batchPreview=null;updateMiniImage();batch[patternOptions[expressionCategory].key]=[];refreshExpression();updateCount();scheduleStore()};
+$('allMouths').onclick=()=>{batch.mouths=ids('Mouth');refreshBatch();scheduleStore()};$('noMouths').onclick=()=>{batchPreview=null;updateMiniImage();batch.mouths=[];refreshBatch();scheduleStore()};
 for(let id of ['cols','rows'])$(id).onchange=()=>{batch[id]=Number($(id).value);updateCount();scheduleStore()};
-$('generate').onclick=generate;$('savePreset').onclick=async()=>{presets[presetKey()]=clone(batch);updateCount();if(db){try{await writeDB('settings',settingsRecord());setStatus('表情プリセットを保存しました。')}catch(e){setStatus('端末への保存に失敗しました。',true)}}else setStatus('このセッションにプリセットを登録しました。端末保存は利用できません。',true)};$('loadPreset').onclick=()=>{batch=normalizeBatch(clone(presets[presetKey()]),state);refreshBatch();scheduleStore();setStatus('表情プリセットを呼び出しました。')};
+$('generate').onclick=generate;$('savePreset').onclick=async()=>{presets[presetKey()]=clone(batch);updateCount();if(db){try{await writeDB('settings',settingsRecord());setStatus('表情プリセットを保存しました。')}catch(e){setStatus('端末への保存に失敗しました。',true)}}else setStatus('このセッションにプリセットを登録しました。端末保存は利用できません。',true)};$('loadPreset').onclick=()=>{batchPreview=null;updateMiniImage();batch=normalizeBatch(clone(presets[presetKey()]),state);refreshBatch();scheduleStore();setStatus('表情プリセットを呼び出しました。')};
 $('zipOut').onclick=async()=>{if(out.length)download(await packZip(out),safeName(state.name)+'_faces.zip')};$('zipShare').onclick=async()=>{if(out.length)await share(await packZip(out),safeName(state.name)+'_faces.zip')};
 async function boot(){
  lockSeries(true);let storageError='';
@@ -613,6 +729,7 @@ async function boot(){
  }catch(e){setStatus('素材の読み込みに失敗しました：'+e.message,true);setup();$('assets').hidden=false}
  finally{lockSeries(false);refreshSeries()}
 }
+initMiniPreview();
 boot();
 </script></body></html>
 
