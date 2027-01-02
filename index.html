@@ -265,7 +265,7 @@ async function switchSeries(id){
  try{
   let next=await getSeriesArchives(id);await loadSeriesAssets(next,id,drafts[id]?.state?.gender||'Female')
   saveDraft();seriesId=id;archives=next;let d=drafts[id];state=d?clone(d.state):initState(assets.Female?'Female':Object.keys(assets)[0]||'Male');state.seriesId=id;
-  activeId=d?.activeId||null;batch=d?clone(d.batch):null;if(!batch)initBatch();
+  activeId=d?.activeId||null;batch=d?clone(d.batch):null;if(!batch)initBatch(!d);
   currentCategory='Face';expressionCategory='Eyes';clearResults();setup();scheduleStore();
   setStatus((id===MV?seriesName():'オリジナル / '+seriesName())+' に切り替えました。');return true;
  }catch(e){setStatus('素材切替に失敗しました：'+e.message,true);return false}
@@ -300,25 +300,29 @@ const hairGuides={
  Male:{front:[[0,69],[22,63],[45,55],[78,49],[104,48],[143,53]],rear:[[0,69],[22,66],[45,68],[78,73],[104,76],[143,76]]},
  Kid:{front:[[0,65],[22,61],[45,55],[78,49],[104,49],[143,54]],rear:[[0,65],[22,64],[45,66],[78,70],[104,73],[143,74]]}
 };
-function hairBoundaryAt(gender,category,y,position=50){
+function hairBoundaryAt(gender,category,y,position=50,dimension=size){
  let guide=(hairGuides[gender]||hairGuides.Female)[category==='FrontHair'?'front':'rear'];
- let row=Math.max(0,Math.min(143,y*144/size)),i=0;
+ let row=Math.max(0,Math.min(143,y*144/dimension)),i=0;
  while(i<guide.length-2&&row>guide[i+1][0])i++;
  let [y0,x0]=guide[i],[y1,x1]=guide[i+1],t=(row-y0)/(y1-y0);t=t*t*(3-2*t);
- let offset=(position-50)*size/100;
- return Math.max(0,Math.min(size,Math.round((x0+(x1-x0)*t)*size/144+offset)));
+ let offset=(position-50)*dimension/100;
+ return Math.max(0,Math.min(dimension,Math.round((x0+(x1-x0)*t)*dimension/144+offset)));
 }
 function validRamp(v){return typeof v==='string'&&/^[0-9a-f]{1536}$/i.test(v)}
 function normalizeRamps(v){return Object.fromEntries(Object.entries(v||{}).filter(([k,x])=>/^\d{3}$/.test(k)&&validRamp(x)))}
-function tinted(layer,hex,ref,split=null,ramp=null){let right=split?.right||null;if(!hex&&!right&&!ramp)return layer.img;let key=size+'|'+(ramp||'')+'|'+hex+'|'+(ref||[0,0,.5]).map(x=>x.toFixed(3)).join(',')+'|'+(right?right+':'+split.position+':'+split.gender+':'+split.category:'');if(layer.cache?.key===key)return layer.cache.canvas;let c=makeCanvas(),ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(layer.img,0,0,size,size);let data=ctx.getImageData(0,0,size,size),p=data.data;let orig=ref||[0,0,.5],leftTarget=hex?hexToHsl(hex):null,rightTarget=right?hexToHsl(right):null,boundaries=right?Array.from({length:size},(_,y)=>hairBoundaryAt(split.gender,split.category,y,split.position)):null;let lut=ramp?Uint8Array.from(ramp.match(/../g),v=>parseInt(v,16)):null;for(let i=0;i<p.length;i+=4){if(!p[i+3])continue;let isRight=rightTarget&&(i/4)%size>=boundaries[Math.floor(i/4/size)];if(lut&&!isRight){let x=3*(255-Math.floor((299*p[i]+587*p[i+1]+114*p[i+2])/1000));p[i]=lut[x];p[i+1]=lut[x+1];p[i+2]=lut[x+2];continue}let target=isRight?rightTarget:leftTarget;if(!target)continue;let [h,s,l]=hsl(p[i],p[i+1],p[i+2]);let factor=Math.max(0, Math.min(1,(l-.04)*5,(.99-l)*5));let hd=((h-orig[0]+540)%360)-180;let nh=target[0]+Math.max(-25,Math.min(25,hd))*.4,ns=Math.max(0,Math.min(1,s+(target[1]-orig[1])*factor)),nl=Math.max(0,Math.min(1,l+(target[2]-orig[2])*factor));let a=rgb(nh,ns,nl);p[i]=a[0];p[i+1]=a[1];p[i+2]=a[2]}ctx.putImageData(data,0,0);layer.cache={key,canvas:c};return c}
+function tinted(layer,hex,ref,split=null,ramp=null,dimension=size){let right=split?.right||null;if(!hex&&!right&&!ramp)return layer.img;let key=dimension+'|'+(ramp||'')+'|'+hex+'|'+(ref||[0,0,.5]).map(x=>x.toFixed(3)).join(',')+'|'+(right?right+':'+split.position+':'+split.gender+':'+split.category:'');let cache=dimension===size?"cache":"previewCache";if(layer[cache]?.key===key)return layer[cache].canvas;let c=makeCanvas(dimension,dimension),ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(layer.img,0,0,dimension,dimension);let data=ctx.getImageData(0,0,dimension,dimension),p=data.data;let orig=ref||[0,0,.5],leftTarget=hex?hexToHsl(hex):null,rightTarget=right?hexToHsl(right):null,boundaries=right?Array.from({length:dimension},(_,y)=>hairBoundaryAt(split.gender,split.category,y,split.position,dimension)):null;let lut=ramp?Uint8Array.from(ramp.match(/../g),v=>parseInt(v,16)):null;for(let i=0;i<p.length;i+=4){if(!p[i+3])continue;let isRight=rightTarget&&(i/4)%dimension>=boundaries[Math.floor(i/4/dimension)];if(lut&&!isRight){let x=3*(255-Math.floor((299*p[i]+587*p[i+1]+114*p[i+2])/1000));p[i]=lut[x];p[i+1]=lut[x+1];p[i+2]=lut[x+2];continue}let target=isRight?rightTarget:leftTarget;if(!target)continue;let [h,s,l]=hsl(p[i],p[i+1],p[i+2]);let factor=Math.max(0, Math.min(1,(l-.04)*5,(.99-l)*5));let hd=((h-orig[0]+540)%360)-180;let nh=target[0]+Math.max(-25,Math.min(25,hd))*.4,ns=Math.max(0,Math.min(1,s+(target[1]-orig[1])*factor)),nl=Math.max(0,Math.min(1,l+(target[2]-orig[2])*factor));let a=rgb(nh,ns,nl);p[i]=a[0];p[i+1]=a[1];p[i+2]=a[2]}ctx.putImageData(data,0,0);layer[cache]={key,canvas:c};return c}
 function layerList(s,cat){let mode=hairStyleFor(s);let v=s.parts[cat];if((mode||femalePairedHair(s))&&cat==='RearHair2')v=s.parts.RearHair1;if(mode&&mode==='full'&&(cat==='RearHair1'||cat==='RearHair2'))return [];let a=(assets[s.gender]||{})[cat]?.[v]||[];return a.filter(l=>!l.back).sort((a,b)=>b.c-a.c||a.name.localeCompare(b.name))}
-function render(s,c=makeCanvas()){if(c.width!==size)c.width=size;if(c.height!==size)c.height=size;let ctx=c.getContext('2d');ctx.clearRect(0,0,size,size); // all source planes share dimensions
+function render(s,c=makeCanvas(),dimension=size){if(c.width!==dimension)c.width=dimension;if(c.height!==dimension)c.height=dimension;let ctx=c.getContext('2d');ctx.clearRect(0,0,dimension,dimension); // all source planes share dimensions
  // A _bk suffix is a potential alternative backup, excluded deliberately.
- let split=s.hairSplit?.enabled&&s.hairSplit?.right?s.hairSplit:null;let refs={};for(let cat of [...new Set((seriesId===MV?['FrontHair','Body','Eyes',...actualOrder(s)]:['FrontHair','Body','Face','Eyes',...actualOrder(s)]))])for(let l of layerList(s,cat))if(l.m&&(s.colors[l.m]||(split&&l.m==='003'&&hairParts.has(cat)))&&!refs[l.m])refs[l.m]=l.base||(l.base=baseline(l.img));for(let cat of actualOrder(s))for(let l of layerList(s,cat))ctx.drawImage(tinted(l,s.colors[l.m],refs[l.m],split&&l.m==='003'&&hairParts.has(cat)?{...split,gender:s.gender,category:cat}:null,s.mvGradients?.[l.m]||null),0,0,size,size);return c}
-function drawInto(canvas,s){render(s,canvas)}
-function initState(g){let cats=assets[g]||{};let p={};for(let cat of Object.keys(cats)){let all=Object.keys(cats[cat]).map(Number).sort((a,b)=>a-b);p[cat]=optional.has(cat)&&!['FrontHair','RearHair1','RearHair2','Ears'].includes(cat)?null:all[0];}if(seriesId===FANTASY&&g==='Male'&&cats.FrontHair?.[101]){p.RearHair1=null;p.RearHair2=null}if(seriesId===MV&&'RearHair2' in p&&!(p.RearHair1 in cats.RearHair2))p.RearHair2=null;if(seriesId===MV&&'RearHair2' in p&&p.RearHair1 in cats.RearHair2)p.RearHair2=p.RearHair1;if('Clothing1' in p&&p.Clothing2 in cats.Clothing1)p.Clothing1=p.Clothing2;return {seriesId,gender:g,name:'',parts:p,colors:{},mvGradients:{},hairSplit:{enabled:false,right:null,position:50},order:[...seriesOrder(g)]}}
-function normalize(s){let d=initState(s.gender);s.seriesId=seriesId;s.parts={...d.parts,...s.parts};s.colors=s.colors||{};s.mvGradients=normalizeRamps(s.mvGradients);delete s.mvCloth04;s.hairSplit=normalizeHairSplit(s.hairSplit);s.order=Array.isArray(s.order)&&(seriesId!==MV||![previousDefaultOrder,earFixedDefaultOrder].some(old=>JSON.stringify(s.order)===JSON.stringify(old)))?s.order:seriesOrder(s.gender).slice();if(seriesId===FANTASY&&s.gender==='Female'&&JSON.stringify(s.order)===JSON.stringify(fantasyBaseOrder()))s.order=seriesOrder(s.gender);for(let c of Object.keys(s.parts)){if(s.parts[c]!=null&&!assets[s.gender]?.[c]?.[s.parts[c]])s.parts[c]=d.parts[c]??null;}return syncModular(s)}
-function initBatch(){batch=normalizeBatch({eyes:[state.parts.Eyes],brows:[state.parts.Eyebrows],marks:[null],mouths:ids('Mouth').slice(0,8),cols:4,rows:2},state)}
+ let split=s.hairSplit?.enabled&&s.hairSplit?.right?s.hairSplit:null;let refs={};for(let cat of [...new Set((seriesId===MV?['FrontHair','Body','Eyes',...actualOrder(s)]:['FrontHair','Body','Face','Eyes',...actualOrder(s)]))])for(let l of layerList(s,cat))if(l.m&&(s.colors[l.m]||(split&&l.m==='003'&&hairParts.has(cat)))&&!refs[l.m])refs[l.m]=l.base||(l.base=baseline(l.img));for(let cat of actualOrder(s))for(let l of layerList(s,cat))ctx.drawImage(tinted(l,s.colors[l.m],refs[l.m],split&&l.m==='003'&&hairParts.has(cat)?{...split,gender:s.gender,category:cat}:null,s.mvGradients?.[l.m]||null,dimension),0,0,dimension,dimension);return c}
+// Keep the interactive compositor smaller than the export compositor.
+function previewSize(){return size===444?288:size}
+function drawInto(canvas,s){render(s,canvas,previewSize())}
+const femaleDefaultParts={Face:1,Eyes:19,Eyebrows:1,Nose:1,Mouth:2,FrontHair:7,RearHair1:11,RearHair2:11,Clothing2:21,AccB:null,Glasses:null};
+const femaleDefaultColors={"003":"#d4d8df","002":"#555088"};
+function initState(g,usePreset=true){let cats=assets[g]||{};let p={};for(let cat of Object.keys(cats)){let all=Object.keys(cats[cat]).map(Number).sort((a,b)=>a-b);p[cat]=optional.has(cat)&&!['FrontHair','RearHair1','RearHair2','Ears'].includes(cat)?null:all[0];}if(seriesId===FANTASY&&g==='Male'&&cats.FrontHair?.[101]){p.RearHair1=null;p.RearHair2=null}if(seriesId===MV&&'RearHair2' in p&&!(p.RearHair1 in cats.RearHair2))p.RearHair2=null;if(seriesId===MV&&'RearHair2' in p&&p.RearHair1 in cats.RearHair2)p.RearHair2=p.RearHair1;if('Clothing1' in p&&p.Clothing2 in cats.Clothing1)p.Clothing1=p.Clothing2;let preset=usePreset&&seriesId===FANTASY&&g==='Female';if(preset)for(let [cat,id] of Object.entries(femaleDefaultParts))if(cat in p&&(id===null||cats[cat]?.[id]))p[cat]=id;return {seriesId,gender:g,name:'',parts:p,colors:preset?{...femaleDefaultColors}:{},mvGradients:{},hairSplit:{enabled:false,right:null,position:50},order:[...seriesOrder(g)]}}
+function normalize(s){let d=initState(s.gender,false);s.seriesId=seriesId;s.parts={...d.parts,...s.parts};s.colors=s.colors||{};s.mvGradients=normalizeRamps(s.mvGradients);delete s.mvCloth04;s.hairSplit=normalizeHairSplit(s.hairSplit);s.order=Array.isArray(s.order)&&(seriesId!==MV||![previousDefaultOrder,earFixedDefaultOrder].some(old=>JSON.stringify(s.order)===JSON.stringify(old)))?s.order:seriesOrder(s.gender).slice();if(seriesId===FANTASY&&s.gender==='Female'&&JSON.stringify(s.order)===JSON.stringify(fantasyBaseOrder()))s.order=seriesOrder(s.gender);for(let c of Object.keys(s.parts)){if(s.parts[c]!=null&&!assets[s.gender]?.[c]?.[s.parts[c]])s.parts[c]=d.parts[c]??null;}return syncModular(s)}
+function initBatch(usePreset=false){let preset=usePreset&&seriesId===FANTASY&&state.gender==='Female';batch=normalizeBatch({eyes:[preset&&getCats().Eyes?.[1]?1:state.parts.Eyes],brows:[state.parts.Eyebrows],marks:[null],mouths:ids('Mouth').slice(0,8),cols:4,rows:2},state)}
 function normalizeBatch(raw,s=state){
  let b=raw||{},cat=assets[s.gender]||{},valid=(c,v)=>Number.isInteger(v)&&!!cat[c]?.[v];
  let unique=(a,c,allowNone=false)=>[...new Set((Array.isArray(a)?a:[]).filter(v=>allowNone&&v===null||valid(c,v)))].sort((a,b)=>a===null?-1:b===null?1:a-b);
@@ -363,11 +367,33 @@ function thumbnailCrop(cat,s=state){
  return [x,y,span];
 }
 function renderThumbnail(s,cat){
- let src=render(s),crop=thumbnailCrop(cat,s),c=makeCanvas(144,144),ctx=c.getContext('2d');
+ let src=render(s,makeCanvas(previewSize(),previewSize()),previewSize()),crop=thumbnailCrop(cat,s),c=makeCanvas(144,144),ctx=c.getContext('2d');
  ctx.imageSmoothingQuality='high';
  if(crop){let [x,y,w]=crop;ctx.drawImage(src,x*src.width,y*src.height,w*src.width,w*src.height,0,0,144,144)}
  else ctx.drawImage(src,0,0,144,144);
  return c;
+}
+// Populate thumbnail grids in small frame-sized batches, without blocking input.
+const thumbJobs=new Map();let thumbFrame=0;
+function queueThumbnail(c,s,cat){
+ thumbJobs.set(c,{s,cat,assetSet:assets,series:seriesId,dimension:size});
+ if(!thumbFrame)thumbFrame=requestAnimationFrame(runThumbnailQueue);
+ return c;
+}
+function makeThumbnail(s,cat){return queueThumbnail(makeCanvas(144,144),s,cat)}
+function runThumbnailQueue(){
+ thumbFrame=0;
+ // Let continuous color controls take priority over background thumbnails.
+ if(colorDirty){if(thumbJobs.size)thumbFrame=requestAnimationFrame(runThumbnailQueue);return}
+ let start=performance.now();
+ for(let [c,job] of thumbJobs){
+  thumbJobs.delete(c);
+  if(!c.isConnected||job.assetSet!==assets||job.series!==seriesId||job.dimension!==size)continue;
+  let src=renderThumbnail(job.s,job.cat),ctx=c.getContext('2d');
+  ctx.clearRect(0,0,144,144);ctx.drawImage(src,0,0);
+  if(performance.now()-start>=8)break;
+ }
+ if(thumbJobs.size)thumbFrame=requestAnimationFrame(runThumbnailQueue);
 }
 function updateThumbButtons(){
  let canDetail=['Eyes','Eyebrows','Nose','Mouth','FacialMark','FixedMark','Glasses','Ears'].includes(currentCategory)||(currentCategory==='AccB'&&seriesId===FANTASY&&state.gender==='Female');
@@ -383,14 +409,14 @@ function setThumbMode(mode){
  if(has()){if(tab==='batch')refreshBatch();else refreshEdit()}
 }
 let miniCollapsed=false,miniPosition=null,miniDragState=null,batchPreview=null,miniFrame=0;
-function copyMiniImage(target,source){let n=target.id==='largePortrait'?size:144;target.width=n;target.height=n;let ctx=target.getContext('2d');ctx.imageSmoothingQuality='high';ctx.drawImage(source,0,0,n,n)}
+function copyMiniImage(target,source){let n=target.id==='largePortrait'?size:144;if(target.width!==n)target.width=n;if(target.height!==n)target.height=n;let ctx=target.getContext('2d');ctx.clearRect(0,0,n,n);ctx.imageSmoothingQuality='high';ctx.drawImage(source,0,0,n,n)}
 function updateMiniImage(){
  if(!has())return;
- let sample=tab==='batch'&&batchPreview,source=sample?render(sample.state):$('portrait');
+ let sample=tab==='batch'&&batchPreview,source=sample?render(sample.state,makeCanvas(previewSize(),previewSize()),previewSize()):$('portrait');
  copyMiniImage($('miniPortrait'),source);
  $('miniCaption').textContent=sample?sample.label:'拡大';
  $('largePreviewLabel').textContent=sample?'表情見本：'+sample.label:'全体プレビュー';
- if($('largePreview').open)copyMiniImage($('largePortrait'),source);
+ if($('largePreview').open)render(sample?sample.state:state,$('largePortrait'));
 }
 function showBatchSample(s,label,checked){batchPreview=checked?{state:s,label}:null;updateMiniImage();scheduleMiniVisibility()}
 function clampMiniPosition(x,y){
@@ -429,8 +455,10 @@ function initMiniPreview(){
 function renderSelect(sel,values,selected,allowNone=false){clear(sel);if(allowNone)sel.append(el('option',{value:''},'なし'));for(let v of values)sel.append(el('option',{value:String(v)},'パーツ '+String(v).padStart(2,'0')));if(selected!==null&&selected!==undefined)sel.value=String(selected);if(sel.selectedIndex<0)sel.selectedIndex=0}
 function samePart(s,cat,v){let cs=clone(s);cs.parts[cat]=v;if((seriesId===MV||modularHair(s)||femalePairedHair(s))&&cat==='RearHair1'&&getCats().RearHair2)cs.parts.RearHair2=getCats().RearHair2[v]?v:null;if(cat==='Clothing2'&&getCats().Clothing1)cs.parts.Clothing1=getCats().Clothing1[v]?v:null;if(cat==='Cloak1'&&getCats().Cloak2)cs.parts.Cloak2=getCats().Cloak2[v]?v:null;return syncModular(cs)}
 function refreshEdit(keepPicker=false){if(!has())return;let cats=getCats(),mode=hairStyleFor(state);$('hairStyleBox').hidden=!mode;if(mode)$('hairStyle').value=mode;let shown=[...new Set([...orderUI,...Object.keys(cats)])].filter(x=>x in cats&&(!femalePairedHair()||x!=='RearHair2')&&(!mode||x!=='RearHair2'&&(mode!=='full'||x!=='RearHair1')));if(!shown.includes(currentCategory))currentCategory=shown[0];updateThumbButtons();clear($('categories'));for(let cat of shown){let b=el('button',{className:cat===currentCategory?'active':''});b.append(el('b',{},((mode||femalePairedHair())&&cat==='RearHair1'?'後ろ髪':labels[cat]||cat)),el('span',{},state.parts[cat]==null?'なし':'#'+partNum(cat,state.parts[cat])));b.onclick=()=>{currentCategory=cat;refreshEdit()};$('categories').append(b)}
- $('partLabel').textContent=((mode||femalePairedHair())&&currentCategory==='RearHair1'?'後ろ髪':labels[currentCategory]||currentCategory)+' · '+styleIds(currentCategory).length+'種類';clear($('parts'));let options=styleIds(currentCategory);if(optional.has(currentCategory))options=[null,...options];for(let v of options){let b=el('button',{className:'part'+(state.parts[currentCategory]===v?' active':'')});b.setAttribute('aria-label',(labels[currentCategory]||currentCategory)+' '+(v===null?'なし':v));b.setAttribute('aria-pressed',String(state.parts[currentCategory]===v));b.append(renderThumbnail(samePart(state,currentCategory,v),currentCategory),el('span',{},v===null?'なし':partNum(currentCategory,v)));b.onclick=()=>applyPart(currentCategory,v);$('parts').append(b)}
- refreshColors(keepPicker);refreshOrder()}
+ refreshPartGallery();refreshColors(keepPicker);refreshOrder()}
+function refreshPartGallery(reuse=false){if(!has())return;let mode=hairStyleFor(state);
+ $('partLabel').textContent=((mode||femalePairedHair())&&currentCategory==='RearHair1'?'後ろ髪':labels[currentCategory]||currentCategory)+' · '+styleIds(currentCategory).length+'種類';let options=styleIds(currentCategory);if(optional.has(currentCategory))options=[null,...options];let gallery=$('parts');if(reuse&&gallery.children.length===options.length){let canvases=Array.from(gallery.querySelectorAll('canvas'));if(canvases.length===options.length){options.forEach((v,i)=>queueThumbnail(canvases[i],samePart(state,currentCategory,v),currentCategory));return}}clear(gallery);for(let v of options){let b=el('button',{className:'part'+(state.parts[currentCategory]===v?' active':'')});b.setAttribute('aria-label',(labels[currentCategory]||currentCategory)+' '+(v===null?'なし':v));b.setAttribute('aria-pressed',String(state.parts[currentCategory]===v));b.append(makeThumbnail(samePart(state,currentCategory,v),currentCategory),el('span',{},v===null?'なし':partNum(currentCategory,v)));b.onclick=()=>applyPart(currentCategory,v);$('parts').append(b)}
+}
 // The imported ramp is authoritative; this color is only a UI representative.
 // Use the actual opaque source pixels mapped through that ramp, prefer the
 // dominant visible color, and for irises prioritize colorful areas over outlines.
@@ -478,7 +506,8 @@ function pickerClamp(v){return Math.max(0,Math.min(1,v))}
 function closeColorEditor(){colorTarget=null;colorPlanePointer=null;colorDirty=false;$('colorEditor').hidden=true;for(let b of Object.values(colorButtons))b.setAttribute('aria-expanded','false');$('hairRight').setAttribute('aria-expanded','false')}
 function showColorEditor(target){
  if(!has()||(target==='right'&&!state.hairSplit?.enabled))return;
- if(colorTarget===target){closeColorEditor();return}
+ if(colorTarget===target){commitPickerColor();closeColorEditor();return}
+ if(colorDirty)commitPickerColor();
  colorTarget=target;colorDirty=false;let value=pickerValue(target);colorHSV=hsvFromHex(value);pickerHex=value.toLowerCase();
  $('colorEditorTitle').textContent=(target==='right'?'画面右側の髪色':target==='003'?'髪・眉の色':(colorNames[target]||'色 '+target))+'を選ぶ';
  let hair=target==='003'||target==='right';$('hairPresets').hidden=!hair;clear($('hairPresets'));presetButtons=[];
@@ -493,15 +522,23 @@ function syncColorEditor(){
  $('colorHue').style.background='linear-gradient(to right,red,yellow,lime,cyan,blue,magenta,red)';
  $('colorCurrentDot').style.backgroundColor=hex;$('colorCurrentHex').textContent=hex.toUpperCase();if($('colorHex').value.toLowerCase()!==hex)$('colorHex').value=hex.toUpperCase();$('colorHexError').textContent='';
  for(let [value,b] of presetButtons){let active=value.toLowerCase()===hex;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))}
- for(let [key,b] of Object.entries(colorButtons))b.setAttribute('aria-expanded',String(key===colorTarget));$('hairRight').setAttribute('aria-expanded',String(colorTarget==='right'));drawInto($('colorLive'),state)
+ for(let [key,b] of Object.entries(colorButtons))b.setAttribute('aria-expanded',String(key===colorTarget));$('hairRight').setAttribute('aria-expanded',String(colorTarget==='right'));copyMiniImage($('colorLive'),$('portrait'))
 }
-function commitPickerColor(){if(colorTarget===null||!colorDirty)return;colorDirty=false;clearResults();refreshEdit(true);if(tab==='batch')refreshBatch();scheduleStore()}
+let colorFrame=0;
+function flushColorPreview(){
+ if(colorFrame)cancelAnimationFrame(colorFrame);
+ colorFrame=0;if(!has())return;
+ refreshPreview();refreshHairControls();
+ if(colorTarget!==null){if(colorButtons[colorTarget])paintDot(colorButtons[colorTarget],pickerHex);syncColorEditor()}
+}
+function queueColorPreview(){if(!colorFrame)colorFrame=requestAnimationFrame(flushColorPreview)}
+function commitPickerColor(){if(colorTarget===null||!colorDirty)return;colorDirty=false;if(colorFrame)flushColorPreview();clearResults();refreshPartGallery(true);if(tab==='batch')refreshBatch();scheduleStore()}
 function applyPickerColor(hex,commit=false){
  if(colorTarget===null||!/^#[0-9a-f]{6}$/i.test(hex))return;
  hex=hex.toLowerCase();pickerHex=hex;colorDirty=true;
  if(colorTarget==='right')state.hairSplit.right=hex;
  else{state.colors[colorTarget]=hex;delete state.mvGradients?.[colorTarget]}
- refreshPreview();refreshHairControls();if(colorButtons[colorTarget])paintDot(colorButtons[colorTarget],hex);syncColorEditor();scheduleStore();
+ queueColorPreview();scheduleStore();
  if(commit)commitPickerColor()
 }
 function pickerFromHSV(commit=false){applyPickerColor(hsvToHex(...colorHSV),commit)}
@@ -551,14 +588,14 @@ function refreshExpression(){
   let p={...pair},mark=null;if(cat==='Eyes')p.eyes=v;if(cat==='Eyebrows')p.brows=v;if(cat==='FacialMark')mark=v;
   let label=v===null?'なし':(cat==='FacialMark'?'装飾':opt.label)+' '+String(v).padStart(2,'0');
   let sample=getBatchState(p,state.parts.Mouth,mark);
-  addBatchCheck(container,label,batch[opt.key].includes(v),renderThumbnail(sample,cat),checked=>{showBatchSample(sample,label,checked);
+  addBatchCheck(container,label,batch[opt.key].includes(v),makeThumbnail(sample,cat),checked=>{showBatchSample(sample,label,checked);
    batch[opt.key]=checked?[...batch[opt.key],v]:batch[opt.key].filter(x=>x!==v);batch[opt.key].sort((a,b)=>a===null?-1:b===null?1:a-b);updateCount();scheduleStore();
   });
  }
 }
 function refreshBatch(){
  if(!has())return;batch=normalizeBatch(batch,state);refreshExpression();$('cols').value=batch.cols;$('rows').value=batch.rows;clear($('mouths'));
- for(let v of ids('Mouth')){let label='口 '+String(v).padStart(2,'0'),sample=getBatchState({eyes:state.parts.Eyes,brows:state.parts.Eyebrows},v,state.parts.FacialMark);addBatchCheck($('mouths'),label,batch.mouths.includes(v),renderThumbnail(sample,'Mouth'),checked=>{showBatchSample(sample,label,checked);batch.mouths=checked?[...batch.mouths,v]:batch.mouths.filter(x=>x!==v);batch.mouths.sort((a,b)=>a-b);updateCount();scheduleStore()})}
+ for(let v of ids('Mouth')){let label='口 '+String(v).padStart(2,'0'),sample=getBatchState({eyes:state.parts.Eyes,brows:state.parts.Eyebrows},v,state.parts.FacialMark);addBatchCheck($('mouths'),label,batch.mouths.includes(v),makeThumbnail(sample,'Mouth'),checked=>{showBatchSample(sample,label,checked);batch.mouths=checked?[...batch.mouths,v]:batch.mouths.filter(x=>x!==v);batch.mouths.sort((a,b)=>a-b);updateCount();scheduleStore()})}
  updateCount();
 }
 function updateCount(){refreshOutput();
@@ -567,7 +604,7 @@ function updateCount(){refreshOutput();
  $('count').textContent=n.expressions;$('sheetCount').textContent=n.sheets;$('batchLimit').hidden=n.sheets<=sheetLimit();$('batchLimit').textContent='この解像度・配置では一度に'+sheetLimit()+'シートまでです。選択数を減らしてください。';
  $('generate').disabled=!has()||!n.sheets||n.sheets>sheetLimit()||busy;$('savePreset').disabled=!has()||!n.sheets;$('loadPreset').disabled=!has()||!presets[presetKey()];
 }
-function setup(){refreshSeries();let ready=has();if(!ready){batchPreview=null;$('floatingPreview').hidden=true}for(let id of ['gender','random','single','singleShare','saveChar','newChar','duplicateChar','exportChar','importChar','resetColor','clearAssets','pickEyes','pickBrows','pickMarks','allPatterns','noPatterns','allMouths','noMouths'])$(id).disabled=!ready;clear($('gender'));for(let g of Object.keys(assets))$('gender').append(el('option',{value:g},({Female:'女性',Male:'男性',Kid:'子供'})[g]||g));if(!ready){closeColorEditor();$('hairStyleBox').hidden=true;$('hairMode').hidden=true;$('zipOut').disabled=true;$('zipShare').disabled=true;$('gender').append(el('option',{},'未読込'));$('stage').classList.add('empty');$('portrait').width=size;$('portrait').height=size;$('name').value=state.name||'';for(let x of ['categories','parts','colors','order','mouths','expressionParts'])clear($(x));$('assetInfo').textContent='ZIP未読込';$('partLabel').textContent='素材の取り込み後に表示します。';updateCount();refreshSaved();$('importChar').disabled=false;return}$('clearAssets').disabled=seriesId===FANTASY&&!archives.length;$('zipOut').disabled=false;$('zipShare').disabled=false;if(!(state.gender in assets)){state=initState(Object.keys(assets)[0]);activeId=null;initBatch()}state=normalize(state);$('gender').value=state.gender;$('assetInfo').textContent=fileCount+'枚のPNG · '+Object.keys(assets).map(g=>({Female:'女性',Male:'男性',Kid:'子供'})[g]||g).join(' / ')+(skipped?' · 予備・不明形式 '+skipped+'件を除外':'');refreshPreview();refreshEdit();if(tab==='batch')refreshBatch();else{batch=normalizeBatch(batch,state);clear($('mouths'));clear($('expressionParts'));updateCount()}refreshSaved()}
+function setup(){refreshSeries();let ready=has();if(!ready){batchPreview=null;$('floatingPreview').hidden=true}for(let id of ['gender','random','single','singleShare','saveChar','newChar','duplicateChar','exportChar','importChar','resetColor','clearAssets','pickEyes','pickBrows','pickMarks','allPatterns','noPatterns','allMouths','noMouths'])$(id).disabled=!ready;clear($('gender'));for(let g of Object.keys(assets))$('gender').append(el('option',{value:g},({Female:'女性',Male:'男性',Kid:'子供'})[g]||g));if(!ready){closeColorEditor();$('hairStyleBox').hidden=true;$('hairMode').hidden=true;$('zipOut').disabled=true;$('zipShare').disabled=true;$('gender').append(el('option',{},'未読込'));$('stage').classList.add('empty');$('portrait').width=size;$('portrait').height=size;$('name').value=state.name||'';for(let x of ['categories','parts','colors','order','mouths','expressionParts'])clear($(x));$('assetInfo').textContent='ZIP未読込';$('partLabel').textContent='素材の取り込み後に表示します。';updateCount();refreshSaved();$('importChar').disabled=false;return}$('clearAssets').disabled=seriesId===FANTASY&&!archives.length;$('zipOut').disabled=false;$('zipShare').disabled=false;if(!(state.gender in assets)){state=initState(Object.keys(assets)[0]);activeId=null;initBatch(true)}state=normalize(state);$('gender').value=state.gender;$('assetInfo').textContent=fileCount+'枚のPNG · '+Object.keys(assets).map(g=>({Female:'女性',Male:'男性',Kid:'子供'})[g]||g).join(' / ')+(skipped?' · 予備・不明形式 '+skipped+'件を除外':'');refreshPreview();refreshEdit();if(tab==='batch')refreshBatch();else{batch=normalizeBatch(batch,state);clear($('mouths'));clear($('expressionParts'));updateCount()}refreshSaved()}
 function refreshSaved(){let s=$('savedChars');clear(s);s.append(el('option',{value:''},'保存済みキャラを選ぶ'));for(let c of chars.filter(c=>seriesOf(c.state)===seriesId))s.append(el('option',{value:c.id},c.state.name||'名称未設定'));s.value=activeId||'';$('deleteChar').disabled=!activeId;$('duplicateChar').disabled=!has()||!chars.some(c=>c.id===activeId)}
 async function openDB(){return await new Promise((res,rej)=>{let r=indexedDB.open('faceWorkshop-web-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('data');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 function readDB(k){return new Promise((res,rej)=>{let r=db.transaction('data').objectStore('data').get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
@@ -606,7 +643,7 @@ async function validateIncoming(files){
 }
 $('checkAssetUpdates').onclick=async()=>{if(seriesId!==FANTASY||seriesLocked||busy)return;lockSeries(true);try{let changed=await loadSeriesAssets(archives,seriesId,state.gender,true);if(changed){clearResults();setup();scheduleStore()}setStatus(builtinSummary,builtinRecords?.fallback||!builtinRecords?.checked)}catch(e){setStatus('素材の更新確認に失敗：'+e.message,true)}finally{lockSeries(false);refreshSeries()}};
 $('openAssets').onclick=()=>{$('assets').hidden=!$('assets').hidden};$('importBtn').onclick=()=>$('zipInput').click();
-$('zipInput').onchange=async e=>{if(seriesLocked||busy||!e.target.files.length)return;let incoming=Array.from(e.target.files);e.target.value='';$('importBtn').disabled=true;lockSeries(true);try{await validateIncoming(incoming);let next=[...archives,...incoming];await loadSeriesAssets(next);archives=next;if(!state.parts||!Object.keys(state.parts).length||!(state.gender in assets)){state=initState(assets.Female?'Female':Object.keys(assets)[0]);activeId=null;initBatch()}setup();let saved=await persistArchives();scheduleStore();$('assets').hidden=true;if(saved||!db)setStatus(fileCount+'枚を読み込みました。'+(!db?'（保存機能は利用できません）':''));}catch(err){setStatus('読み込み失敗：'+err.message,true)}finally{$('importBtn').disabled=false;lockSeries(false)}};
+$('zipInput').onchange=async e=>{if(seriesLocked||busy||!e.target.files.length)return;let incoming=Array.from(e.target.files);e.target.value='';$('importBtn').disabled=true;lockSeries(true);try{await validateIncoming(incoming);let next=[...archives,...incoming];await loadSeriesAssets(next);archives=next;if(!state.parts||!Object.keys(state.parts).length||!(state.gender in assets)){state=initState(assets.Female?'Female':Object.keys(assets)[0]);activeId=null;initBatch(true)}setup();let saved=await persistArchives();scheduleStore();$('assets').hidden=true;if(saved||!db)setStatus(fileCount+'枚を読み込みました。'+(!db?'（保存機能は利用できません）':''));}catch(err){setStatus('読み込み失敗：'+err.message,true)}finally{$('importBtn').disabled=false;lockSeries(false)}};
 $('clearAssets').onclick=async()=>{
  if(seriesLocked||busy||!archives.length||!confirm('「'+seriesName()+'」の追加素材を削除しますか？ 同梱素材・他のシリーズ・キャラクター設定は残ります。'))return;
  lockSeries(true);
@@ -614,16 +651,16 @@ $('clearAssets').onclick=async()=>{
  catch(e){setStatus('素材削除に失敗しました：'+e.message,true)}finally{lockSeries(false)}
 };
 $('name').oninput=()=>{state.name=$('name').value;scheduleStore()};
-$('gender').onchange=async()=>{if(seriesLocked||busy){$('gender').value=state.gender;return}let gender=$('gender').value;if(!await ensureGender(gender)){$('gender').value=state.gender;return}state=initState(gender);activeId=null;initBatch();clearResults();setup();scheduleStore()};
+$('gender').onchange=async()=>{if(seriesLocked||busy){$('gender').value=state.gender;return}let gender=$('gender').value;if(!await ensureGender(gender)){$('gender').value=state.gender;return}state=initState(gender);activeId=null;initBatch(true);clearResults();setup();scheduleStore()};
 $('hairStyle').onchange=()=>chooseHairStyle($('hairStyle').value);
 $('random').onclick=()=>{for(let c of Object.keys(getCats())){if(['Body','Clothing1','Cloak2','FacialMark','FixedMark','Beard','BeastEars','AccA','AccB','Glasses'].includes(c)||(c==='RearHair2'&&(seriesId===MV||modularHair()||femalePairedHair())))continue;let a=styleIds(c);state.parts[c]=a.length?a[Math.floor(Math.random()*a.length)]:null}if(seriesId===MV&&getCats().RearHair2)state.parts.RearHair2=getCats().RearHair2[state.parts.RearHair1]?state.parts.RearHair1:null;if(getCats().Clothing1)state.parts.Clothing1=getCats().Clothing1[state.parts.Clothing2]?state.parts.Clothing2:null;syncModular(state);refreshPreview();refreshEdit();scheduleStore()};
 $('single').onclick=async()=>download(await blobOf(renderOutput(state)),safeName(state.name)+'.png');$('singleShare').onclick=async()=>share(await blobOf(renderOutput(state)),safeName(state.name)+'.png');for(let id of ['outputSize','sheetOutputSize'])$(id).onchange=()=>{outputPreferences[seriesId]=Number($(id).value);clearResults();updateCount();scheduleStore()};
-function updateHairFinal(){clearResults();refreshPreview();refreshEdit();if(tab==='batch')refreshBatch();scheduleStore()}
+function updateHairFinal(){if(colorFrame){cancelAnimationFrame(colorFrame);colorFrame=0}clearResults();refreshPreview();refreshEdit();if(tab==='batch')refreshBatch();scheduleStore()}
 $('hairSingle').onclick=()=>{if(!has())return;state.hairSplit.enabled=false;updateHairFinal()};
 $('hairDual').onclick=()=>{if(!has())return;state.hairSplit.enabled=true;updateHairFinal()};
 $('hairRight').onclick=()=>showColorEditor('right');
 $('hairRightReset').onclick=()=>{if(!has())return;state.hairSplit.right=null;updateHairFinal()};
-$('hairBoundary').oninput=()=>{if(!has())return;state.hairSplit.position=Number($('hairBoundary').value);refreshPreview();refreshHairControls();scheduleStore()};
+$('hairBoundary').oninput=()=>{if(!has())return;state.hairSplit.position=Number($('hairBoundary').value);queueColorPreview();scheduleStore()};
 $('hairBoundary').onchange=updateHairFinal;
 $('resetColor').onclick=()=>{state.colors={};state.mvGradients={};state.hairSplit=normalizeHairSplit();updateHairFinal()};
 $('saveChar').onclick=async()=>{if(!state.name.trim()){setStatus('キャラクター名を入力してください。',true);$('name').focus();return}if(!activeId)activeId=Date.now().toString(36)+Math.random().toString(36).slice(2,7);let i=chars.findIndex(c=>c.id===activeId),v={id:activeId,state:clone(state),batch:clone(batch)};if(i<0)chars.push(v);else chars[i]=v;refreshSaved();if(db){try{await writeDB('settings',settingsRecord());setStatus('キャラクターを保存しました。')}catch(e){setStatus('端末への保存に失敗しました。',true)}}else setStatus('キャラクターをこのセッションに登録しました。端末保存は利用できません。',true)};$('newChar').onclick=()=>{activeId=null;state=initState(state.gender);initBatch();clearResults();setup();scheduleStore()};
@@ -642,7 +679,7 @@ $('duplicateChar').onclick=duplicateCurrentCharacter;
 $('savedChars').onchange=async()=>{if(seriesLocked||busy){refreshSaved();return}let c=chars.find(c=>c.id===$('savedChars').value);if(!c)return;if(!assets[c.state.gender]){setStatus('このキャラクターの素材を読み込んでください。',true);refreshSaved();return}if(!await ensureGender(c.state.gender)){refreshSaved();return}state=normalize(clone(c.state));batch=c.batch?clone(c.batch):(initBatch(),batch);activeId=c.id;clearResults();setup();scheduleStore()};
 $('deleteChar').onclick=()=>{if(!activeId||!confirm('保存済みのキャラクターを削除しますか？'))return;chars=chars.filter(c=>c.id!==activeId);activeId=null;refreshSaved();scheduleStore();setStatus('保存済みキャラクターを削除しました。')};
 function characterFile(){return new Blob([JSON.stringify({format:'face-workshop-character',version:1,seriesName:seriesName(),state:clone(state),batch:clone(batch)},null,2)],{type:'application/json'})}
-function readCharacterFile(raw){let data=JSON.parse(raw);if(!data||data.format!=='face-workshop-character'||data.version!==1||!data.state||!data.state.parts||typeof data.state.parts!=='object')throw Error('対応するキャラクター設定ファイルではありません。');let src=data.state,g=src.gender;if(src.seriesId&&src.seriesId!==seriesId&&!(data.seriesName&&data.seriesName===seriesName()))throw Error('対応する素材シリーズに切り替えてください。');if(!assets[g])throw Error('先に対応する素材ZIPを読み込んでください。');let fresh=initState(g);if(typeof src.name!=='string')throw Error('キャラクター名が不正です。');fresh.name=src.name.slice(0,60);fresh.hairStyle=src.hairStyle;fresh.hairSplit=normalizeHairSplit(src.hairSplit);fresh.mvGradients=normalizeRamps(src.mvGradients);for(let cat of Object.keys(src.parts)){if(!(cat in assets[g]))throw Error('必要な素材がありません：'+cat);let v=src.parts[cat];if(v!==null&&(!Number.isInteger(v)||!assets[g][cat][v]))throw Error('必要な素材がありません：'+cat+' '+v);fresh.parts[cat]=v}
+function readCharacterFile(raw){let data=JSON.parse(raw);if(!data||data.format!=='face-workshop-character'||data.version!==1||!data.state||!data.state.parts||typeof data.state.parts!=='object')throw Error('対応するキャラクター設定ファイルではありません。');let src=data.state,g=src.gender;if(src.seriesId&&src.seriesId!==seriesId&&!(data.seriesName&&data.seriesName===seriesName()))throw Error('対応する素材シリーズに切り替えてください。');if(!assets[g])throw Error('先に対応する素材ZIPを読み込んでください。');let fresh=initState(g,false);if(typeof src.name!=='string')throw Error('キャラクター名が不正です。');fresh.name=src.name.slice(0,60);fresh.hairStyle=src.hairStyle;fresh.hairSplit=normalizeHairSplit(src.hairSplit);fresh.mvGradients=normalizeRamps(src.mvGradients);for(let cat of Object.keys(src.parts)){if(!(cat in assets[g]))throw Error('必要な素材がありません：'+cat);let v=src.parts[cat];if(v!==null&&(!Number.isInteger(v)||!assets[g][cat][v]))throw Error('必要な素材がありません：'+cat+' '+v);fresh.parts[cat]=v}
  for(let [k,v] of Object.entries(src.colors||{})){if(/^\d{3}$/.test(k)&&typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v))fresh.colors[k]=v}if(Array.isArray(src.order)){fresh.order=[...new Set(src.order.filter(c=>defaultOrder.includes(c)||Object.hasOwn(assets[g],c)))];for(let cat of seriesOrder(g))if(!fresh.order.includes(cat)){if(cat==='FixedMark'&&fresh.order.includes('FacialMark'))fresh.order.splice(fresh.order.indexOf('FacialMark'),0,cat);else fresh.order.push(cat)}}fresh=normalize(fresh);
  let b=data.batch;let restored=b&&Array.isArray(b.mouths)&&(Array.isArray(b.pairs)||Array.isArray(b.eyes)&&Array.isArray(b.brows))?normalizeBatch(b,fresh):null;
  return {state:fresh,batch:restored};
@@ -661,7 +698,7 @@ function convertMV(data,g,name,palette){
  if(seriesId!==MV)throw Error('ツクールMVを選択してください。');
  if(!assets[g])throw Error(mvGenderNames[g]+'の素材ZIPを先に読み込んでください。');
  let entries=data[g.toLowerCase()];if(!Array.isArray(entries)||!entries.length)throw Error('選んだ素材タイプの設定がありません。');
- let fresh=initState(g),warnings=[],missing=[],seen=new Set(),chosen={};
+ let fresh=initState(g,false),warnings=[],missing=[],seen=new Set(),chosen={};
  fresh.name=String(name||'').replace(/\.json$/i,'').slice(0,60);
  for(let cat of Object.keys(fresh.parts))fresh.parts[cat]=null;
  const priorities={face:3,frontHair:3,eyes:3,body:0,eyebrows:1};
@@ -722,7 +759,7 @@ async function boot(){
   }catch(e){db=null;archives=[];storageError='（端末保存は利用できません）'}
   await loadSeriesAssets(archives,seriesId);
   if(has()&&(!state.parts||!Object.keys(state.parts).length||!(state.gender in assets))){
-   state=initState(assets.Female?'Female':Object.keys(assets)[0]);activeId=null;initBatch();
+   state=initState(assets.Female?'Female':Object.keys(assets)[0]);activeId=null;initBatch(true);
   }
   setup();$('assets').hidden=has();
   setStatus(has()?fileCount+'枚の素材を準備しました。'+storageError+(seriesId===FANTASY?' '+builtinSummary:''):'素材管理からZIPを取り込んでください。'+storageError);
